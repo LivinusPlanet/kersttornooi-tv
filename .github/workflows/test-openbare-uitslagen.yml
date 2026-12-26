@@ -1,0 +1,44 @@
+name: Test openbare uitslagenbron
+on:
+  push:
+    branches:
+      - yodeck-premium-voorbereiding-20261226
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  broncontrole:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Lees en valideer de openbare uitslagen zonder Yodeck-wijzigingen
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const url='https://kersttornooi.livinus-planet.be/api/schedule';
+          const response=await fetch(url,{headers:{Accept:'application/json','Cache-Control':'no-cache'},signal:AbortSignal.timeout(25000),redirect:'error'});
+          assert(response.ok,'HTTP '+response.status);
+          assert((response.headers.get('content-type')||'').includes('application/json'),'Expected JSON');
+          const data=await response.json();
+          assert.equal(data.date,'2026-12-26');
+          assert(Array.isArray(data.matches)&&data.matches.length>=79&&data.matches.length<=91);
+          const expected={'Mannen A':14,'Mannen B':19,'Vrouwen A':23,'Vrouwen B':23};
+          const ids=new Set();
+          const time=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+          for(const m of data.matches){
+            assert(typeof m.id==='string'&&!ids.has(m.id));ids.add(m.id);
+            assert(Object.hasOwn(expected,m.category));
+            assert(['pool','semi','final'].includes(m.stage));
+            assert(time(m.time)&&time(m.end)&&m.end>m.time);
+            assert(Number.isInteger(m.court)&&m.court>=1&&m.court<=6);
+            for(const team of [m.home,m.away])assert(Array.isArray(team)&&team.length===2&&team.every(n=>typeof n==='string'&&n.trim()));
+            assert(m.score===null||(Array.isArray(m.score)&&m.score.length===2&&m.score.every(n=>Number.isInteger(n)&&n>=0&&n<=99)));
+          }
+          const categories=Object.entries(expected).map(([category,count])=>{
+            const matches=data.matches.filter(m=>m.category===category);
+            assert.equal(matches.filter(m=>m.stage==='pool').length,count);
+            return {category,matches:matches.length,scored:matches.filter(m=>m.score!==null).length};
+          });
+          console.log(JSON.stringify({result:'public_source_verified',checkedAt:new Date().toISOString(),matches:data.matches.length,scored:data.matches.filter(m=>m.score!==null).length,categories,yodeckWrites:false,driveWrites:false},null,2));
+          JS
