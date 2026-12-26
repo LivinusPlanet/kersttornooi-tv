@@ -91,9 +91,32 @@ assert.equal(nativeDetail.media_origin?.type, "webpage", "Ongeldig native webpag
 const webpageOrigin = nativeDetail.media_origin;
 phase = "controle van het native scriptformaat";
 const nativeScript = nativeDetail.arguments?.script_code;
-assert(typeof nativeScript === "string" && nativeScript.trim(), "Het geverifieerde native script ontbreekt.");
-const scriptIsBase64 = Buffer.from(nativeScript, "base64").toString("utf8").trimStart().startsWith("runScript(");
-assert(scriptIsBase64 || nativeScript.trimStart().startsWith("runScript("), "Onbekend native scriptformaat.");
+assert(nativeScript, "Het geverifieerde native script ontbreekt.");
+console.log(JSON.stringify({ scriptSchemaType: typeof nativeScript, scriptIsArray: Array.isArray(nativeScript), scriptIsJson: typeof nativeScript === "string" && ["{", "["].includes(nativeScript.trimStart()[0]), argumentFields: Object.keys(nativeDetail.arguments || {}).filter(k => /^[a-z_]+$/.test(k)) }));
+const sampleInner = 'document.body.style.backgroundColor = "#081e32";';
+function nativeEncoding(generated) {
+  if (typeof nativeScript === "string" && nativeScript.trimStart().startsWith("runScript(")) return generated;
+  let base64 = false;
+  let model = nativeScript;
+  if (typeof model === "string" && !["{", "["].includes(model.trimStart()[0])) {
+    model = Buffer.from(model, "base64").toString("utf8");
+    base64 = true;
+    if (model.trimStart().startsWith("runScript(")) return Buffer.from(generated, "utf8").toString("base64");
+  }
+  if (typeof model === "string") model = JSON.parse(model);
+  const inner = generated.slice(13, -4);
+  let substitutions = 0;
+  const replace = value => {
+    if (typeof value === "string" && value.includes(sampleInner)) { substitutions++; return value.replace(sampleInner, inner); }
+    if (Array.isArray(value)) return value.map(replace);
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, val]) => [key, replace(val)]));
+    return value;
+  };
+  const changed = replace(model);
+  assert(substitutions > 0, "Native scriptopdracht niet herkend.");
+  const serialized = typeof nativeScript === "string" ? JSON.stringify(changed) : changed;
+  return base64 ? Buffer.from(serialized, "utf8").toString("base64") : serialized;
+}
 const replacements = new Map();
 for (const target of targets) {
   const item = playlist.items[target.index];
@@ -127,7 +150,7 @@ for (const [category, target] of replacements) {
     auto_zoom_enable: false,
     disable_private_browsing: false,
     run_script: true,
-    script_code: scriptIsBase64 ? Buffer.from(generatedScript, "utf8").toString("base64") : generatedScript
+    script_code: nativeEncoding(generatedScript)
   };
   const matches = existingMedia.filter(m => m.name === liveName(category));
   assert(matches.length <= 1, "Dubbele liveweergave; controle nodig.");
@@ -148,7 +171,7 @@ for (const [category, target] of replacements) {
   assert(Number.isInteger(Number(live.id)), "Liveweergave niet aangemaakt.");
   target.liveId = Number(live.id);
   const verified = await request("media/" + target.liveId);
-  assert.equal(verified.arguments?.script_code, argumentsValue.script_code, "Live-script niet correct opgeslagen.");
+  assert.deepEqual(verified.arguments?.script_code, argumentsValue.script_code, "Live-script niet correct opgeslagen.");
   assert.equal(verified.arguments?.run_script, true, "Live-script is uitgeschakeld.");
 }
 
