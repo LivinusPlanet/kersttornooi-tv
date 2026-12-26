@@ -1,4 +1,4 @@
-name: Toon Valentijnsbeeld
+name: Verwijder Valentijnsfoto
 on:
   push:
     paths:
@@ -11,14 +11,14 @@ concurrency:
   group: yodeck-live-instellen
   cancel-in-progress: false
 jobs:
-  valentine:
+  cleanup:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - name: Controleer publicatiescript
+      - name: Controleer verwijderingsscript
         run: node --check publish-valentine.mjs
-      - name: Toon Valentijnsbeeld drie keer in de bar
+      - name: Verwijder de Valentijnsfoto uit de bar-reeks
         run: node publish-valentine.mjs
         env:
           YODECK_API_TOKEN: ${{ secrets.YODECK_API_TOKEN }}
