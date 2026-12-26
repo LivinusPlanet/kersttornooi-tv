@@ -83,6 +83,9 @@ test("livebeeld blijft vernieuwen zonder de laatste geldige uitslag te verliezen
   vm.runInContext("Object.hasOwn = undefined;", context);
   const script = createYodeckScript("Mannen A", "https://example.com/brand.png");
   vm.runInContext(script.slice(13, -4), context);
+  const initialHost = document.getElementById("livinus-live");
+  assert(initialHost.textContent.includes("Live-uitslagen worden geladen"));
+  assert.equal(initialHost.querySelectorAll(".fallback").length, 0);
   const settle = () => new Promise(resolve => setImmediate(resolve));
   await settle();
   const host = document.getElementById("livinus-live");
