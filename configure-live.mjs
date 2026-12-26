@@ -47,6 +47,7 @@ async function listMedia() {
 async function main() {
 phase = "openbare broncontrole";
 const sourceResponse = await fetch("https://kersttornooi.livinus-planet.be/api/schedule", { headers: { Accept: "application/json", "Cache-Control": "no-cache" }, signal: AbortSignal.timeout(25000), redirect: "error" });
+phase = "openbare broncontrole (HTTP " + sourceResponse.status + ")";
 assert(sourceResponse.ok, "Openbare uitslagenbron tijdelijk onbereikbaar.");
 const source = await sourceResponse.json();
 for (const category of CATEGORIES) validMatches(source, category);
@@ -160,7 +161,8 @@ console.log("OK: vier liveweergaven op acht bestaande posities; verversing elke 
 }
 
 main().catch(error => {
-  const safeDetail = typeof error?.message === "string" && error.message.startsWith("Yodeck-verzoek ") ? ": " + error.message : "";
+  const publicValidationErrors = new Set(["Onvolledige bron", "Onbekende reeks", "Onvolledig schema", "Dubbele wedstrijd", "Onbekende wedstrijd", "Ongeldig uur", "Ongeldig terrein", "Onvolledig duo", "Speler staat aan beide zijden", "Ongeldige score", "Onvolledige voorronde"]);
+  const safeDetail = typeof error?.message === "string" && (error.message.startsWith("Yodeck-verzoek ") || publicValidationErrors.has(error.message)) ? ": " + error.message : "";
   console.error("Live instellen gestopt bij " + phase + safeDetail + ". Accountgegevens en API-antwoorden worden niet gelogd.");
   process.exitCode = 1;
 });
