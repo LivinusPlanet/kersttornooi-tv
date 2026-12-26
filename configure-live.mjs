@@ -151,8 +151,11 @@ const items = playlist.items.map((item, index) => ({
 }));
 assert.equal(updates.size, 8);
 let changed = false;
+const normalized = list => list.map(i => [Number(i.id), i.type, i.priority, i.duration]);
+const alreadyConfigured = JSON.stringify(normalized(playlist.items)) === JSON.stringify(normalized(items));
+if (!alreadyConfigured) assert(process.env.YODECK_APPLY_LIVE === "1", "Afspeellijst wijkt af; alleen controle uitgevoerd.");
 phase = "veilige vervanging van de acht schemaposities";
-try {
+if (!alreadyConfigured) try {
   await request("playlists/" + PLAYLIST, "PATCH", { items });
   changed = true;
   const check = await request("playlists/" + PLAYLIST);
@@ -162,41 +165,31 @@ try {
   if (changed) await request("playlists/" + PLAYLIST, "PATCH", { items: playlist.items.map(i => ({ id: i.id, type: i.type, priority: i.priority, duration: i.duration })) });
   throw error;
 }
-phase = "publicatie naar het barscherm";
-const push = await request("screens/" + SCREEN + "/push", "POST", { use_download_timeslots: false });
-const knownStatuses = ["successful", "success", "failed", "error", "pending", "queued", "in_progress"];
-console.log("Publicatie-status: " + (knownStatuses.includes(push?.status) ? push.status : "anders"));
-const errorText = JSON.stringify(push?.errors || {});
-const errorCodes = [...new Set(errorText.match(/err_[0-9]+/g) || [])];
-const errorFields = Object.keys(push?.errors || {}).filter(k => /^[a-z_]+$/.test(k));
-const reasons = [
-  ["takeover", /takeover/i], ["permission", /permission|forbidden|not allowed|access/i],
-  ["offline", /offline|not connected/i], ["unchanged", /no changes|already|up.to.date/i],
-  ["unsupported", /support|incompatib/i], ["empty", /no content|empty/i],
-  ["media", /media|playlist|layout/i], ["download", /download/i]
-].filter(([, pattern]) => pattern.test(errorText)).map(([name]) => name);
-console.log("Publicatie-diagnose: " + JSON.stringify({ fields: errorFields, codes: errorCodes, reasons }));
-const nestedStatuses = [];
-const responseKeys = new Set();
-const inspectStatus = value => {
-  if (Array.isArray(value)) { value.forEach(inspectStatus); return; }
-  if (!value || typeof value !== "object") return;
-  for (const [key, val] of Object.entries(value)) {
-    if (/^[a-z_]+$/i.test(key)) responseKeys.add(key);
-    if (key === "status" && typeof val === "string") {
-      const normalized = val.toLowerCase();
-      nestedStatuses.push(["successful", "success", "succeeded", "ok", "done", "failed", "error", "pending", "queued", "in_progress"].includes(normalized) ? normalized : "anders");
+if (changed) {
+  phase = "publicatie naar het barscherm";
+  const push = await request("screens/" + SCREEN + "/push", "POST", { use_download_timeslots: false });
+  const statuses = [];
+  const inspect = value => {
+    if (Array.isArray(value)) { value.forEach(inspect); return; }
+    if (!value || typeof value !== "object") return;
+    for (const [key, val] of Object.entries(value)) {
+      if (key === "status" && typeof val === "string") {
+        const status = val.toLowerCase();
+        if (/(successful|succeeded|success|pushed)/.test(status) && !/(fail|error|cannot|unable|not )/.test(status)) statuses.push(true);
+        else statuses.push(false);
+      }
+      inspect(val);
     }
-    inspectStatus(val);
-  }
-};
-inspectStatus(push);
-console.log("Publicatie-antwoord: " + JSON.stringify({ type: Array.isArray(push) ? "array" : typeof push, fields: [...responseKeys].slice(0, 30), statuses: nestedStatuses }));
-assert(nestedStatuses.some(s => ["successful", "success", "succeeded", "ok", "done"].includes(s)) && !nestedStatuses.some(s => ["failed", "error", "pending", "queued", "in_progress", "anders"].includes(s)), "Publicatie nog niet bevestigd.");
+  };
+  inspect(push);
+  assert(statuses.length > 0 && statuses.every(Boolean), "Publicatie nog niet bevestigd.");
+} else {
+  console.log("OK: de acht schemaposities bevatten de geverifieerde livepagina's al; geen afspeellijst of schermpublicatie gewijzigd.");
+}
 phase = "nieuwe schermopname";
-await request("screens/" + SCREEN + "/refresh-screenshot", "POST");
-
-console.log("OK: vier liveweergaven op acht bestaande posities; verversing elke 3 seconden; volgorde en afspeeltijden behouden; publicatie bevestigd.");
+try { await request("screens/" + SCREEN + "/refresh-screenshot", "POST"); console.log("OK: nieuwe schermopname aangevraagd."); }
+catch { console.log("Schermopname niet automatisch aangevraagd; controleer het barscherm in Yodeck."); }
+console.log("OK: vier liveweergaven en acht bestaande posities gecontroleerd; verversing elke 3 seconden; volgorde en afspeeltijden behouden.");
 }
 
 main().catch(error => {
@@ -205,4 +198,3 @@ main().catch(error => {
   console.error("Live instellen gestopt bij " + phase + safeDetail + ". Accountgegevens en API-antwoorden worden niet gelogd.");
   process.exitCode = 1;
 });
-

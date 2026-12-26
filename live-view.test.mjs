@@ -7,7 +7,7 @@ function fixture() {
   const data = { date: "2026-12-26", matches: [], standings: [] };
   for (const [i, count] of [14, 19, 23, 23].entries()) {
     data.standings.push({ category: CATEGORIES[i], poolMatches: count });
-    for (let n = 0; n < count; n++) data.matches.push({ id: i + "-" + n, category: CATEGORIES[i], stage: "pool", time: "13:00", end: "13:20", court: 1 + n % 6, home: ["Jelle", "Mila"], away: ["Karin", "Lynn D'hoe"], score: n ? null : [18, 24] });
+    for (let n = 0; n < count; n++) data.matches.push({ id: i + "-" + n, category: CATEGORIES[i], stage: "pool", time: "13:00", end: "13:20", court: 1 + n % 6, home: ["Jelle", "Mila"], away: ["Karin", "Lynn D’hoe"], score: n ? null : [18, 24] });
   }
   return data;
 }
@@ -51,4 +51,64 @@ test("Yodeck-compatibele JavaScript voor iedere reeks", () => {
     assert(js.includes(".textContent = text"));
   }
 });
+// Functional polling test using a small DOM stand-in.
 
+test("livebeeld blijft vernieuwen zonder de laatste geldige uitslag te verliezen", async () => {
+  class Element {
+    constructor(tag) { this.tagName = tag; this.children = []; this.style = {}; this.dataset = {}; this.className = ""; this.value = ""; }
+    appendChild(child) { if (child.parentElement) child.remove(); this.children.push(child); child.parentElement = this; return child; }
+    remove() { if (this.parentElement) { const siblings = this.parentElement.children; siblings.splice(siblings.indexOf(this), 1); this.parentElement = null; } }
+    set textContent(value) { this.value = String(value); this.children = []; }
+    get textContent() { return this.value + this.children.map(c => c.textContent).join(""); }
+    get clientWidth() { return 240; }
+    get scrollWidth() { return this.value.length * (parseFloat(this.style.fontSize) || 26) * 0.5; }
+    querySelectorAll(selector) { return this.children.flatMap(c => [...(c.className.split(" ").includes(selector.slice(1)) ? [c] : []), ...c.querySelectorAll(selector)]); }
+  }
+  const body = new Element("body");
+  const document = { body, createElement: tag => new Element(tag), getElementById: id => {
+    const find = node => node.id === id ? node : node.children.map(find).find(Boolean);
+    return find(body);
+  }};
+  let data = fixture();
+  let requests = 0;
+  let nextTimer = 0;
+  const timers = new Map();
+  const context = vm.createContext({
+    document, window: { addEventListener() {}, removeEventListener() {} }, innerWidth: 1920, innerHeight: 1080,
+    AbortController, setTimeout: (callback, ms) => { timers.set(++nextTimer, { callback, ms }); return nextTimer; },
+    clearTimeout: id => timers.delete(id),
+    fetch: async () => { requests++; return { ok: true, json: async () => structuredClone(data) }; }
+  });
+  // This simulates the older TV browser without Object.hasOwn.
+  vm.runInContext("Object.hasOwn = undefined;", context);
+  const script = createYodeckScript("Mannen A", "https://example.com/brand.png");
+  vm.runInContext(script.slice(13, -4), context);
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  await settle();
+  const host = document.getElementById("livinus-live");
+  const board = () => host.querySelectorAll(".board")[0];
+  const row = () => board().querySelectorAll(".row").find(r => r.dataset.matchId === "0-0");
+  assert.equal(requests, 1);
+  assert.deepEqual(row().querySelectorAll(".score").map(e => e.textContent), ["18", "\u271324"]);
+  const poll = async () => {
+    const pending = [...timers.entries()];
+    assert.equal(pending.length, 1);
+    assert.equal(pending[0][1].ms, 3000);
+    timers.delete(pending[0][0]);
+    pending[0][1].callback();
+    await settle();
+  };
+  const unchanged = board();
+  await poll();
+  assert.equal(board(), unchanged);
+  data.matches[0].score = [31, 25];
+  await poll();
+  assert.deepEqual(row().querySelectorAll(".score").map(e => e.textContent), ["\u271331", "25"]);
+  const lastValid = board();
+  data.matches[0].score = [-1, 25];
+  await poll();
+  assert.equal(board(), lastValid);
+  assert.equal(requests, 4);
+  context.window.__livinusLiveStop();
+  assert.equal(timers.size, 0);
+});

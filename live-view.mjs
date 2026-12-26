@@ -3,11 +3,11 @@ export const CATEGORIES = ["Mannen A", "Mannen B", "Vrouwen A", "Vrouwen B"];
 export function validMatches(data, category) {
   const expected = { "Mannen A": true, "Mannen B": true, "Vrouwen A": true, "Vrouwen B": true };
   if (!data || data.date !== "2026-12-26" || !Array.isArray(data.matches)) throw new Error("Onvolledige bron");
-  if (!Object.hasOwn(expected, category)) throw new Error("Onbekende reeks");
+  if (!Object.prototype.hasOwnProperty.call(expected, category)) throw new Error("Onbekende reeks");
   if (data.matches.length < 4 || data.matches.length > 400 || !Array.isArray(data.standings) || data.standings.length !== 4) throw new Error("Onvolledig schema");
   const counts = new Map();
   for (const standing of data.standings) {
-    if (!Object.hasOwn(expected, standing.category) || counts.has(standing.category) || !Number.isInteger(standing.poolMatches) || standing.poolMatches < 1 || standing.poolMatches > 100) throw new Error("Onvolledige voorronde");
+    if (!Object.prototype.hasOwnProperty.call(expected, standing.category) || counts.has(standing.category) || !Number.isInteger(standing.poolMatches) || standing.poolMatches < 1 || standing.poolMatches > 100) throw new Error("Onvolledige voorronde");
     counts.set(standing.category, standing.poolMatches);
   }
   const ids = new Set();
@@ -19,7 +19,7 @@ export function validMatches(data, category) {
   for (const match of data.matches) {
     if (!match || typeof match.id !== "string" || ids.has(match.id)) throw new Error("Dubbele wedstrijd");
     ids.add(match.id);
-    if (!Object.hasOwn(expected, match.category) || !["pool", "semi", "final"].includes(match.stage)) throw new Error("Onbekende wedstrijd");
+    if (!Object.prototype.hasOwnProperty.call(expected, match.category) || !["pool", "semi", "final"].includes(match.stage)) throw new Error("Onbekende wedstrijd");
     if (!clock(match.time) || !clock(match.end) || match.end <= match.time) throw new Error("Ongeldig uur");
     if (!Number.isInteger(match.court) || match.court < 1 || match.court > 6) throw new Error("Ongeldig terrein");
     for (const pair of [match.home, match.away]) {
@@ -49,7 +49,7 @@ export function liveView(category, brandImage) {
   if (host) host.remove();
   host = document.createElement("section");
   host.id = "livinus-live";
-  host.style.cssText = "position:fixed;inset:0;background:#081e32;z-index:2147483646;overflow:hidden";
+  host.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;background:#081e32;z-index:2147483646;overflow:hidden";
   document.body.appendChild(host);
   const css = document.createElement("style");
   css.textContent = `
@@ -108,7 +108,7 @@ export function liveView(category, brandImage) {
     header.appendChild(element("h1", "event", "KERST FUNTORNOOI"));
     header.appendChild(element("h2", "category", category.toUpperCase()));
     const players = Array.isArray(data.players) ? data.players.filter(p => p.category === category).length : 0;
-    header.appendChild(element("p", "details", "26 DECEMBER 2026" + (players ? " � " + players + " SPELERS" : "") + " � " + matches.length + " WEDSTRIJDEN"));
+    header.appendChild(element("p", "details", "26 DECEMBER 2026" + (players ? " · " + players + " SPELERS" : "") + " · " + matches.length + " WEDSTRIJDEN"));
     const brand = element("div", "brand");
     const logo = element("img");
     logo.src = brandImage;
@@ -137,13 +137,13 @@ export function liveView(category, brandImage) {
         row.appendChild(court);
         const scores = ownScores(match);
         for (let pairIndex = 0; pairIndex < 2; pairIndex++) {
-          if (pairIndex) row.appendChild(element("span", "versus", "-"));
+          if (pairIndex) row.appendChild(element("span", "versus", "–"));
           const pair = element("div", "pair");
           for (const name of (pairIndex ? match.away : match.home)) pair.appendChild(element("span", "name", name));
           row.appendChild(pair);
           const won = match.score !== null && match.score[pairIndex] > match.score[1 - pairIndex];
           const score = element("div", "score" + (won ? " winner" : ""));
-          if (won) score.appendChild(element("span", "check", "V"));
+          if (won) score.appendChild(element("span", "check", "✓"));
           score.appendChild(element("span", "", scores[pairIndex]));
           row.appendChild(score);
         }
@@ -154,7 +154,7 @@ export function liveView(category, brandImage) {
     board.appendChild(columns);
     const courts = element("footer", "courts");
     const courtNames = new Map(data.matches.map(m => [m.court, m.courtName]));
-    for (const court of [1, 2, 3, 4, 5, 6]) courts.appendChild(element("div", "", court + (courtNames.get(court) ? " � " + courtNames.get(court) : "")));
+    for (const court of [1, 2, 3, 4, 5, 6]) courts.appendChild(element("div", "", court + (courtNames.get(court) ? " · " + courtNames.get(court) : "")));
     board.appendChild(courts);
     host.appendChild(board);
     let fits = true;
@@ -198,4 +198,3 @@ export function createYodeckScript(category, brandImage) {
   if (code.includes("'") || code.includes("\\") || code.includes('"""')) throw new Error("Niet-ondersteund teken in Yodeck-script");
   return 'runScript("""' + code + '""")';
 }
-
