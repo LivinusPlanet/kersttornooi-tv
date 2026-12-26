@@ -89,6 +89,11 @@ assert(nativeTemplate, "De native liveweergave ontbreekt.");
 const nativeDetail = await request("media/" + nativeTemplate.id);
 assert.equal(nativeDetail.media_origin?.type, "webpage", "Ongeldig native webpaginatype.");
 const webpageOrigin = nativeDetail.media_origin;
+phase = "controle van het native scriptformaat";
+const nativeScript = nativeDetail.arguments?.script_code;
+assert(typeof nativeScript === "string" && nativeScript.trim(), "Het geverifieerde native script ontbreekt.");
+const scriptIsBase64 = Buffer.from(nativeScript, "base64").toString("utf8").trimStart().startsWith("runScript(");
+assert(scriptIsBase64 || nativeScript.trimStart().startsWith("runScript("), "Onbekend native scriptformaat.");
 const replacements = new Map();
 for (const target of targets) {
   const item = playlist.items[target.index];
@@ -113,6 +118,7 @@ for (const [category, target] of replacements) {
   assert(typeof fallback.thumbnail_url === "string" && fallback.thumbnail_url.startsWith("https://"), "Oorspronkelijke logo-asset ontbreekt.");
   let brandImage = fallback.thumbnail_url;
   if (brandImage.endsWith("/resized.jpg") && ["png", ".png"].includes(String(fallback.file_extension).toLowerCase())) brandImage = brandImage.slice(0, -11) + "original.png";
+  const generatedScript = createYodeckScript(category, brandImage);
   const argumentsValue = {
     play_from_url: "https://kersttornooi.livinus-planet.be/speelschema?tv=" + encodeURIComponent(category),
     media_fallback: Number(fallback.id),
@@ -121,7 +127,7 @@ for (const [category, target] of replacements) {
     auto_zoom_enable: false,
     disable_private_browsing: false,
     run_script: true,
-    script_code: createYodeckScript(category, brandImage)
+    script_code: scriptIsBase64 ? Buffer.from(generatedScript, "utf8").toString("base64") : generatedScript
   };
   const matches = existingMedia.filter(m => m.name === liveName(category));
   assert(matches.length <= 1, "Dubbele liveweergave; controle nodig.");
