@@ -70,19 +70,23 @@ function liveView(category, brandImage, sourceUrl = "/api/schedule", view = "all
     html,body{margin:0!important;overflow:hidden!important;background:#081e32!important}
     body>:not(#livinus-live){visibility:hidden!important}
     #livinus-live *{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}
-    #livinus-live .board{position:absolute;left:50%;top:50%;width:1920px;height:1080px;padding:34px 54px 28px;background:#081e32;color:#fff;transform-origin:center center;overflow:hidden}
-    #livinus-live .header{height:150px;position:relative;text-align:center;padding-right:390px}
+    #livinus-live .board{position:absolute;left:50%;top:50%;width:1920px;height:1080px;padding:32px 72px 24px;background:linear-gradient(rgba(2,20,36,.12),rgba(2,20,36,.12)),url(./assets/padel-background.png) center/cover,#081e32;color:#fff;transform-origin:center center;overflow:hidden}
+    #livinus-live .header{height:210px;position:relative;text-align:center}
+    #livinus-live .header:after{content:"";position:absolute;left:500px;top:5px;height:167px;width:4px;background:#ff6500}
     #livinus-live .event{font-size:38px;line-height:44px;font-weight:800;margin:0}
     #livinus-live .category{font-size:62px;line-height:70px;color:#ff6500;font-weight:800;margin:0}
     #livinus-live .details{font-size:20px;line-height:28px;color:#d9e3ed;margin:0}
-    #livinus-live .brand{position:absolute;right:4px;top:6px;width:350px;height:126px;overflow:hidden}
-    #livinus-live .brand img{position:absolute;width:1920px;height:1080px;max-width:none;left:-1540px;top:-30px}
-    #livinus-live .columns{display:grid;grid-template-columns:1fr 1fr;gap:28px;height:790px}
+    #livinus-live .header .event{position:absolute;left:542px;right:0;top:0;font-size:64px;line-height:74px;color:#fff;white-space:nowrap}
+    #livinus-live .header .category{position:absolute;left:542px;right:0;top:82px;height:66px;background:#ff6500;color:#fff;font-size:46px;line-height:66px;font-style:italic;clip-path:polygon(2% 0,100% 0,98% 100%,0 100%)}
+    #livinus-live .header .details{position:absolute;left:542px;right:0;top:161px;color:#fff;font-size:30px;line-height:38px;font-weight:650}
+    #livinus-live .brand{position:absolute;left:0;top:10px;width:450px;height:162px;overflow:hidden}
+    #livinus-live .brand img{position:absolute;width:2468.571px;height:1388.571px;max-width:none;left:-1980px;top:-38.571px}
+    #livinus-live .columns{display:grid;grid-template-columns:1fr 1fr;gap:28px;height:720px}
     #livinus-live .column{min-width:0}
     #livinus-live .row{display:grid;grid-template-columns:103px 44px minmax(0,1fr) 58px 14px minmax(0,1fr) 58px;align-items:center;padding:0 10px;color:#10273a;background:#fff;border-bottom:2px solid #163349;min-width:0}
     #livinus-live .row.alt{background:#e8eff5}
     #livinus-live .row.final{border-left:6px solid #ff6500;padding-left:4px}
-    #livinus-live .labels{height:38px;background:#193b54;color:#fff;font-size:20px;font-weight:800;border:0}
+    #livinus-live .labels{height:38px;background:#ff6500;color:#fff;font-size:20px;font-weight:800;border:0;clip-path:polygon(1% 0,100% 0,99% 100%,0 100%)}
     #livinus-live .clock{text-align:center;line-height:1.04;font-weight:800}
     #livinus-live .not-before{display:block;font-size:18px}
     #livinus-live .time{display:block;font-size:27px;color:#e95a00;margin-top:3px}
@@ -94,21 +98,32 @@ function liveView(category, brandImage, sourceUrl = "/api/schedule", view = "all
     #livinus-live .score.winner{color:#e95a00}
     #livinus-live .check{font-size:20px;margin-right:3px}
     #livinus-live .versus{text-align:center;font-size:19px;color:#546a7a}
-    #livinus-live .courts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 24px;margin-top:13px;font-size:20px;line-height:23px;font-weight:650;color:#e8eef4}
+    #livinus-live .courts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 24px;margin-top:13px;font-size:19px;line-height:24px;font-weight:650;color:#fff;text-shadow:0 1px 5px #00182a}
     #livinus-live .fallback{position:absolute;inset:0;width:1920px;height:1080px;object-fit:fill}
     #livinus-live .loading{position:absolute;left:100px;right:100px;top:380px;text-align:center}
     #livinus-live .loading-message{font-size:32px;line-height:1.4;color:#d9e3ed}
-    #livinus-live .knockout{height:790px;display:grid;grid-template-columns:1fr 1fr;gap:60px}
-    #livinus-live .ko-semis{display:grid;grid-template-rows:1fr 1fr;gap:24px;min-width:0}
-    #livinus-live .ko-final-column{display:flex;align-items:center;min-width:0}
-    #livinus-live .ko-card{background:#fff;color:#10273a;padding:20px 28px;border-left:7px solid #ff6500;min-width:0;display:flex;flex-direction:column;justify-content:center}
-    #livinus-live .ko-card.ko-final{width:100%;min-height:440px;border:7px solid #ff6500;padding:24px 28px}
-    #livinus-live .ko-title{font-size:30px;font-weight:800;line-height:36px;color:#df5400;margin:0 0 5px}
-    #livinus-live .ko-meta{font-size:24px;line-height:30px;font-weight:700;color:#24475f;margin:0 0 12px}
-    #livinus-live .ko-team{display:grid;grid-template-columns:minmax(0,1fr) 116px;align-items:center;min-height:90px;padding:10px 0;gap:14px}
-    #livinus-live .ko-team+.ko-team{border-top:2px solid #d5e0e8}
-    #livinus-live .ko-name{display:block;font-size:32px;line-height:39px;font-weight:750;white-space:nowrap}
-    #livinus-live .ko-score{font-size:46px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    #livinus-live .knockout{height:720px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:52px 1fr;gap:22px 120px;padding:0 20px}
+    #livinus-live .ko-round{height:52px;width:75%;justify-self:center;display:flex;align-items:center;justify-content:center;background:#ff6500;color:#fff;font-size:34px;line-height:1;font-weight:800;font-style:italic;margin:0;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)}
+    #livinus-live .ko-semis{position:relative;display:grid;grid-template-rows:1fr 1fr;gap:80px;min-width:0}
+    #livinus-live .ko-semis:after{content:"";position:absolute;right:-60px;top:calc(25% - 20px);bottom:calc(25% - 20px);width:60px;border-top:3px solid #fff;border-right:3px solid #fff;border-bottom:3px solid #fff}
+    #livinus-live .ko-final-column{position:relative;display:flex;align-items:center;min-width:0}
+    #livinus-live .ko-final-column:before{content:"";position:absolute;left:-60px;top:calc(50% - 1.5px);width:60px;height:3px;background:#fff}
+    #livinus-live .ko-card{position:relative;isolation:isolate;z-index:1;background:transparent;color:#10273a;padding:16px 204px 16px 28px;min-width:0;display:flex;flex-direction:column;justify-content:center}
+    #livinus-live .ko-card:before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,#fff,#e2e8ef);transform:skewX(-10deg);z-index:-1;box-shadow:0 5px 16px #00142655}
+    #livinus-live .ko-card.ko-final{width:100%;min-height:340px}
+    #livinus-live .ko-title{position:absolute;left:-32px;top:20px;width:56px;height:56px;display:flex;align-items:center;justify-content:center;background:#ff6500;color:#fff;font-size:32px;font-weight:800;font-style:italic;line-height:1;margin:0;clip-path:polygon(14% 0,100% 0,86% 100%,0 100%)}
+    #livinus-live .ko-final .ko-title{display:none}
+    #livinus-live .ko-meta{position:absolute;right:0;top:50%;transform:translateY(-50%);width:174px;padding:0 12px;text-align:center;font-weight:700;color:#24475f;margin:0}
+    #livinus-live .ko-meta:before{content:"";position:absolute;left:0;top:-40px;bottom:-40px;width:3px;background:#ff6500;transform:skewX(-10deg)}
+    #livinus-live .ko-not-before{display:block;font-size:18px;line-height:22px;font-weight:600}
+    #livinus-live .ko-time{display:block;font-size:44px;line-height:52px;color:#e95a00;font-weight:800}
+    #livinus-live .ko-court{display:block;font-size:20px;line-height:26px;margin-top:4px}
+    #livinus-live .ko-pending{display:block;font-size:23px;line-height:29px}
+    #livinus-live .ko-team{display:grid;grid-template-columns:minmax(0,1fr) 70px;align-items:center;min-height:100px;padding:12px 0;gap:14px;flex:1}
+    #livinus-live .ko-team+.ko-team{border-top:2px solid #8e9ba8}
+    #livinus-live .ko-names{min-width:0}
+    #livinus-live .ko-name{display:block;font-size:32px;line-height:1.2;font-weight:750;white-space:nowrap}
+    #livinus-live .ko-score{font-size:34px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     #livinus-live .ko-score.winner{color:#df5400}
   `;
   host.appendChild(css);
@@ -134,10 +149,9 @@ function liveView(category, brandImage, sourceUrl = "/api/schedule", view = "all
     const board = element("div", "board");
     board.style.visibility = "hidden";
     const header = element("header", "header");
-    header.appendChild(element("h1", "event", view === "eindronde" ? "KERST FUNTORNOOI · EINDRONDE" : "KERST FUNTORNOOI"));
-    header.appendChild(element("h2", "category", category.toUpperCase()));
-    const players = Array.isArray(data.players) ? data.players.filter(p => p.category === category).length : 0;
-    header.appendChild(element("p", "details", view === "eindronde" ? "26 DECEMBER 2026 · HALVE FINALES EN FINALE" : "26 DECEMBER 2026" + (players ? " · " + players + " SPELERS" : "") + " · " + matches.length + " WEDSTRIJDEN"));
+    header.appendChild(element("h1", "event", "KERST FUNTORNOOI"));
+    header.appendChild(element("h2", "category", category.toUpperCase() + (view === "eindronde" ? " – EINDRONDE" : " – SPEELSCHEMA")));
+    header.appendChild(element("p", "details", "ZATERDAG 26 DECEMBER 2026"));
     const brand = element("div", "brand");
     const logo = element("img");
     logo.src = brandImage;
@@ -153,7 +167,13 @@ function liveView(category, brandImage, sourceUrl = "/api/schedule", view = "all
         box.dataset.stage = isFinal ? "final" : "semi";
         if (match && match.id) box.dataset.matchId = match.id;
         box.appendChild(element("h3", "ko-title", label));
-        box.appendChild(element("p", "ko-meta", match && match.time && match.court ? "NOT BEFORE " + match.time + " · TERREIN " + match.court : "Tijd en terrein volgen na bevestiging"));
+        const meta = element("p", "ko-meta");
+        if (match && match.time && match.court) {
+          meta.appendChild(element("span", "ko-not-before", "NOT BEFORE"));
+          meta.appendChild(element("span", "ko-time", match.time));
+          meta.appendChild(element("span", "ko-court", "TERREIN " + match.court));
+        } else meta.appendChild(element("span", "ko-pending", "Tijd en terrein volgen na bevestiging"));
+        box.appendChild(meta);
         const pairs = match ? [match.home, match.away] : [["Deelnemers volgen"], ["Deelnemers volgen"]];
         const scores = match ? ownScores(match) : ["", ""];
         for (let side = 0; side < 2; side++) {
@@ -168,23 +188,26 @@ function liveView(category, brandImage, sourceUrl = "/api/schedule", view = "all
         return box;
       };
       const knockout = element("main", "knockout");
+      knockout.appendChild(element("h3", "ko-round", "1/2e FINALE"));
+      knockout.appendChild(element("h3", "ko-round", "FINALE"));
       const semis = element("div", "ko-semis");
-      for (let i = 0; i < 2; i++) semis.appendChild(card(bracket.semis[i], "HALVE FINALE " + (i + 1), false));
+      for (let i = 0; i < 2; i++) semis.appendChild(card(bracket.semis[i], String(i + 1), false));
       knockout.appendChild(semis);
       const finalColumn = element("div", "ko-final-column");
       finalColumn.appendChild(card(bracket.final, "FINALE", true));
       knockout.appendChild(finalColumn);
       board.appendChild(knockout);
     } else {
+    const poolMatches = matches.filter(m => m.stage === "pool");
     const columns = element("main", "columns");
-    const split = Math.ceil(matches.length / 2);
-    rowHeight = Math.min(104, Math.floor(752 / split));
+    const split = Math.ceil(poolMatches.length / 2);
+    rowHeight = Math.min(96, Math.floor(682 / split));
     for (let columnIndex = 0; columnIndex < 2; columnIndex++) {
       const column = element("div", "column");
       const labels = element("div", "row labels");
       for (const text of ["TIJD", "VELD", "DUO 1", "", "", "DUO 2", ""]) labels.appendChild(element("span", "", text));
       column.appendChild(labels);
-      for (const [rowIndex, match] of matches.slice(columnIndex * split, (columnIndex + 1) * split).entries()) {
+      for (const [rowIndex, match] of poolMatches.slice(columnIndex * split, (columnIndex + 1) * split).entries()) {
         const row = element("div", "row" + (rowIndex % 2 ? " alt" : "") + (match.stage !== "pool" ? " final" : ""));
         row.style.height = rowHeight + "px";
         row.dataset.matchId = match.id;
