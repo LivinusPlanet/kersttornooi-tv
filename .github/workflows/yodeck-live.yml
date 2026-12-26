@@ -1,0 +1,29 @@
+name: Activeer live kerstuitslagen
+on:
+  push:
+    paths:
+      - live-view.mjs
+      - live-view.test.mjs
+      - configure-live.mjs
+      - .github/workflows/yodeck-live.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: yodeck-live-instellen
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Lees de uitvoeringscode
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Test broncontrole en scoreweergave
+        run: node --test live-view.test.mjs
+      - name: Controleer en publiceer de vier liveweergaven
+        env:
+          YODECK_API_TOKEN: ${{ secrets.YODECK_API_TOKEN }}
+        run: node configure-live.mjs
