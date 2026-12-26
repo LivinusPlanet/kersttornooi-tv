@@ -70,6 +70,10 @@ const sourceResponse = await fetch("https://kersttornooi.livinus-planet.be/api/s
 phase = "openbare broncontrole (HTTP " + sourceResponse.status + ")";
 assert(sourceResponse.ok, "Openbare uitslagenbron tijdelijk onbereikbaar.");
 const source = await sourceResponse.json();
+const originCheck = await fetch("https://kersttornooi.livinus-planet.be/api/schedule", { headers: { Accept: "application/json", Origin: "https://livinusplanet.github.io" }, signal: AbortSignal.timeout(15000), redirect: "error" });
+const cors = originCheck.headers.get("access-control-allow-origin");
+console.log("Openbare browsercompatibiliteit: " + JSON.stringify({ corsAllowed: cors === "*" || cors === "https://livinusplanet.github.io", corsPresent: Boolean(cors) }));
+
 for (const category of CATEGORIES) validMatches(source, category);
 
 phase = "afspeellijstcontrole";
