@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createYodeckScript, CATEGORIES, validMatches } from "./live-view.mjs";
+import { CATEGORIES, validMatches } from "./live-view.mjs";
 
 const EXPIRES = Date.parse("2026-12-26T21:00:00Z");
 const BASE = "https://app.yodeck.com/api/v2/";
@@ -97,41 +97,6 @@ const ownLiveMedia = await listMedia("q=" + encodeURIComponent("Kerst Funtornooi
 const existingMedia = [...new Map([...selectedMedia, ...ownLiveMedia].map(m => [Number(m.id), m])).values()];
 const byId = new Map(existingMedia.map(m => [Number(m.id), m]));
 const liveName = c => "Kerst Funtornooi 2026 - " + c + " - LIVE";
-const nativeTemplate = ownLiveMedia.find(m => m.name === liveName("Mannen A"));
-assert(nativeTemplate, "De native liveweergave ontbreekt.");
-const nativeDetail = await request("media/" + nativeTemplate.id);
-assert.equal(nativeDetail.media_origin?.type, "webpage", "Ongeldig native webpaginatype.");
-const webpageOrigin = nativeDetail.media_origin;
-phase = "controle van het native scriptformaat";
-const nativeScript = nativeDetail.arguments?.script_code;
-assert(nativeScript, "Het geverifieerde native script ontbreekt.");
-const sampleInner = 'document.body.style.backgroundColor = "#081e32";';
-function nativeEncoding(generated) {
-  if (typeof nativeScript === "string" && nativeScript.trimStart().startsWith("runScript(")) return generated;
-  let base64 = false;
-  let model = nativeScript;
-  if (typeof model === "string" && !["{", "["].includes(model.trimStart()[0])) {
-    model = Buffer.from(model, "base64").toString("utf8");
-    base64 = true;
-    if (model.trimStart().startsWith("runScript(")) return Buffer.from(generated, "utf8").toString("base64");
-  }
-  if (typeof model === "string") model = JSON.parse(model);
-  const inner = generated.slice(13, -4);
-  let substitutions = 0;
-  const replace = value => {
-    if (typeof value === "string" && value.trimStart().startsWith("runScript(")) { substitutions++; return generated; }
-    if (typeof value === "string" && value.includes(sampleInner)) { substitutions++; return value.replace(sampleInner, inner); }
-    if (typeof value === "string" && (value.includes("function liveView(") || value.includes("window.livinusLiveView("))) { substitutions++; return value.trimStart().startsWith("runScript(") ? generated : inner; }
-    if (typeof value === "string" && value.includes("eval(atob(")) { substitutions++; return inner; }
-    if (Array.isArray(value)) return value.map(replace);
-    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, val]) => [key, replace(val)]));
-    return value;
-  };
-  const changed = replace(model);
-  assert(substitutions > 0, "Native scriptopdracht niet herkend.");
-  const serialized = typeof nativeScript === "string" ? JSON.stringify(changed) : changed;
-  return base64 ? Buffer.from(serialized, "utf8").toString("base64") : serialized;
-}
 const replacements = new Map();
 for (const target of targets) {
   const item = playlist.items[target.index];
@@ -143,62 +108,34 @@ for (const target of targets) {
   replacements.get(target.category).indices.push(target.index);
 }
 
+const knownLiveIds = { "Mannen A": 39631677, "Mannen B": 39631731, "Vrouwen A": 39631742, "Vrouwen B": 39631748 };
+function scriptText(value, depth = 0) {
+  if (depth > 8 || value == null) return "";
+  if (Array.isArray(value)) return value.map(v => scriptText(v, depth + 1)).join("\n");
+  if (typeof value === "object") return Object.values(value).map(v => scriptText(v, depth + 1)).join("\n");
+  if (typeof value !== "string") return "";
+  try { return value + "\n" + scriptText(JSON.parse(value), depth + 1); } catch {}
+  if (/^[A-Za-z0-9+/=\r\n]+$/.test(value) && value.length > 40) {
+    return value + "\n" + scriptText(Buffer.from(value, "base64").toString("utf8"), depth + 1);
+  }
+  return value;
+}
 for (const [category, target] of replacements) {
-  phase = "voorbereiding van de vier liveweergaven";
-  const oldDetail = await request("media/" + target.old.id);
-  let fallback = oldDetail;
-  if (oldDetail.media_origin?.type === "webpage") {
-    const fallbackId = oldDetail.arguments?.media_fallback?.id || oldDetail.arguments?.media_fallback;
-    assert(Number.isInteger(Number(fallbackId)), "Bestaande liveweergave heeft geen statisch reservebeeld.");
-    fallback = await request("media/" + fallbackId);
-  }
-  assert.equal(fallback.media_origin?.type, "image", "Reservebeeld is geen afbeelding.");
-  assert(typeof fallback.thumbnail_url === "string" && fallback.thumbnail_url.startsWith("https://"), "Oorspronkelijke logo-asset ontbreekt.");
-  let brandImage = fallback.thumbnail_url;
-  if (brandImage.endsWith("/resized.jpg") && ["png", ".png"].includes(String(fallback.file_extension).toLowerCase())) brandImage = brandImage.slice(0, -11) + "original.png";
-  phase = category + ": scriptopdracht samenstellen";
-  const bootstrap = "(function(){var p=document.createElement(\"img\");p.src=" + JSON.stringify(brandImage) + ";p.style.cssText=\"position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#081e32;z-index:2147483645\";document.body.appendChild(p);var s=document.createElement(\"script\");s.src=" + JSON.stringify(codeUrl) + ";s.onload=function(){window.livinusLiveView(" + JSON.stringify(category) + "," + JSON.stringify(brandImage) + ");};document.head.appendChild(s);})();";
-  const generatedScript = 'runScript("""' + bootstrap + '""")';
-  const argumentsValue = {
-    play_from_url: "https://kersttornooi.livinus-planet.be/speelschema?tv=" + encodeURIComponent(category),
-    media_fallback: Number(fallback.id),
-    refresh_rate: 3600,
-    zoom_factor: 100,
-    auto_zoom_enable: false,
-    disable_private_browsing: false,
-    run_script: true,
-    script_code: nativeEncoding(generatedScript)
-  };
-  const matches = existingMedia.filter(m => m.name === liveName(category));
-  assert(matches.length <= 1, "Dubbele liveweergave; controle nodig.");
-  let live;
-  phase = category + ": liveweergave opslaan";
-  if (matches.length) {
-    assert.equal(matches[0].media_origin?.type, "webpage");
-    live = await request("media/" + matches[0].id, "PATCH", { arguments: argumentsValue, default_duration: 15 });
-  } else {
-    live = await request("media", "POST", {
-      name: liveName(category),
-      media_origin: webpageOrigin,
-      description: "Rechtstreekse uitslagen, elke 3 seconden bijgewerkt; zonder bron of controletijdstip.",
-      default_duration: 15,
-      arguments: argumentsValue,
-      ...(playlist.workspace?.id ? { workspace: Number(playlist.workspace.id) } : {})
-    });
-  }
-  assert(Number.isInteger(Number(live.id)), "Liveweergave niet aangemaakt.");
-  target.liveId = Number(live.id);
-  phase = category + ": opgeslagen liveweergave controleren";
-  const verified = await request("media/" + target.liveId);
-  const contains = value => {
-    if (typeof value === "string") {
-      if (value.includes("window.livinusLiveView(") && value.includes(codeUrl) && value.includes(category) && value.includes(brandImage)) return true;
-      try { return contains(JSON.parse(value)); } catch { return false; }
-    }
-    return value && typeof value === "object" && Object.values(value).some(contains);
-  };
-  assert(contains(verified.arguments?.script_code), "Live-script niet correct opgeslagen.");
-  assert([true, "true", 1].includes(verified.arguments?.run_script), "Live-script is uitgeschakeld.");
+  phase = category + ": controle van de native liveweergave";
+  const liveId = knownLiveIds[category];
+  const matches = ownLiveMedia.filter(m => m.name === liveName(category));
+  assert(matches.length === 1 && Number(matches[0].id) === liveId, "LIVE_ASSET_MISMATCH");
+  const verified = await request("media/" + liveId);
+  assert(verified.name === liveName(category), "LIVE_NAME_MISMATCH");
+  assert(verified.media_origin?.type === "webpage", "LIVE_TYPE_MISMATCH");
+  assert([true, "true", 1].includes(verified.arguments?.run_script), "LIVE_SCRIPT_DISABLED");
+  const expectedUrl = "https://kersttornooi.livinus-planet.be/speelschema?tv=" + encodeURIComponent(category);
+  assert(verified.arguments?.play_from_url === expectedUrl, "LIVE_URL_MISMATCH");
+  const code = scriptText(verified.arguments?.script_code);
+  assert(code.includes("https://livinusplanet.github.io/kersttornooi-tv/browser-live.js"), "LIVE_LOADER_MISSING");
+  assert(code.includes("window.livinusLiveView(" + JSON.stringify(category) + ","), "LIVE_CATEGORY_MISMATCH");
+  assert(!code.includes("eval(atob("), "OLD_SCRIPT_PRESENT");
+  target.liveId = liveId;
 }
 
 phase = "controle op gelijktijdige wijzigingen";
