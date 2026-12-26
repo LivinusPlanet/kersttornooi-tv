@@ -36,7 +36,7 @@ function validMatches(data, category) {
 function ownScores(match) {
   return match.score === null ? ["", ""] : [String(match.score[0]), String(match.score[1])];
 };
-function liveView(category, brandImage) {
+function liveView(category, brandImage, sourceUrl = "/api/schedule") {
   if (window.__livinusLiveStop) window.__livinusLiveStop();
   let running = true;
   let timer;
@@ -175,12 +175,13 @@ function liveView(category, brandImage) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     try {
-      const response = await fetch("/api/schedule?tv=" + Date.now(), { cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal });
+      const response = await fetch(sourceUrl + "?tv=" + Date.now(), { cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal });
       if (!response.ok) throw new Error("Bron tijdelijk niet beschikbaar");
       const data = await response.json();
       const matches = validMatches(data, category);
       const signature = JSON.stringify({ matches, players: data.players });
       if (running && signature !== previous) { draw(data, matches); previous = signature; }
+      if (running) host.dataset.successfulPolls = String(Number(host.dataset.successfulPolls || 0) + 1);
     } catch { /* Behoud het laatste geldige beeld. */ }
     finally { clearTimeout(timeout); if (running) timer = setTimeout(update, 3000); }
   };

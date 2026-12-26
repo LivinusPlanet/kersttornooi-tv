@@ -132,13 +132,17 @@ for (const [category, target] of replacements) {
   const verified = await request("media/" + liveId);
   assert(verified.name === liveName(category), "LIVE_NAME_MISMATCH");
   assert(verified.media_origin?.type === "webpage", "LIVE_TYPE_MISMATCH");
-  assert([true, "true", 1].includes(verified.arguments?.run_script), "LIVE_SCRIPT_DISABLED");
-  const expectedUrl = "https://kersttornooi.livinus-planet.be/speelschema?tv=" + encodeURIComponent(category);
-  assert(verified.arguments?.play_from_url === expectedUrl, "LIVE_URL_MISMATCH");
-  const code = scriptText(verified.arguments?.script_code);
-  assert(code.includes("https://livinusplanet.github.io/kersttornooi-tv/browser-live.js"), "LIVE_LOADER_MISSING");
-  assert(code.includes("window.livinusLiveView(" + JSON.stringify(category) + ","), "LIVE_CATEGORY_MISMATCH");
-  assert(!code.includes("eval(atob("), "OLD_SCRIPT_PRESENT");
+  const nativeUrl = "https://livinusplanet.github.io/kersttornooi-tv/tv.html?category=" + encodeURIComponent(category);
+  const oldUrl = "https://kersttornooi.livinus-planet.be/speelschema?tv=" + encodeURIComponent(category);
+  if (verified.arguments?.play_from_url === nativeUrl) {
+    assert([false, "false", 0].includes(verified.arguments?.run_script), "NATIVE_PAGE_USES_EXTRA_SCRIPT");
+  } else {
+    assert(verified.arguments?.play_from_url === oldUrl, "LIVE_URL_MISMATCH");
+    assert([true, "true", 1].includes(verified.arguments?.run_script), "LIVE_SCRIPT_DISABLED");
+    const code = scriptText(verified.arguments?.script_code);
+    assert(code.includes("https://livinusplanet.github.io/kersttornooi-tv/browser-live.js"), "LIVE_LOADER_MISSING");
+    assert(code.includes("window.livinusLiveView(" + JSON.stringify(category) + ","), "LIVE_CATEGORY_MISMATCH");
+  }
   target.liveId = liveId;
 }
 

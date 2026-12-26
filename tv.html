@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kerst Funtornooi | Livinus Planet</title>
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#081e32}</style>
+</head>
+<body>
+<script src="./browser-live.js?v=20261226-native-1"></script>
+<script>
+(function () {
+  var images = {
+    "Mannen A": "f99d06c7235444239c686da2fdf07b95",
+    "Mannen B": "25c98ca49ef148d9b318d18ba496a09c",
+    "Vrouwen A": "4c66e2bd5fd3460d95df390052423976",
+    "Vrouwen B": "a510e856845e4601b4977d12db9d635f"
+  };
+  var category = new URLSearchParams(location.search).get("category");
+  if (!Object.prototype.hasOwnProperty.call(images, category)) category = "Mannen A";
+  var brand = "https://dsbackend.s3.amazonaws.com/media/5921c909be1946e68628c3e237a4608d/" + images[category] + "/2/original.png";
+  document.title = "Kerst Funtornooi - " + category + " | Livinus Planet";
+  window.livinusLiveView(category, brand, "https://kersttornooi.livinus-planet.be/api/schedule");
+})();
+</script>
+</body>
+</html>
