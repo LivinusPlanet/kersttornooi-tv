@@ -1,0 +1,35 @@
+name: Controleer tijdelijke Yodeck-toegang
+on:
+  push:
+    paths:
+      - .github/workflows/yodeck-inspectie.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  toegangscontrole:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Controleer toegang zonder accountgegevens te loggen
+        env:
+          YODECK_API_TOKEN: ${{ secrets.YODECK_API_TOKEN }}
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          assert(Date.now() < Date.parse("2026-12-26T21:00:00Z"), "De tijdelijke toegang is afgelopen.");
+          const token = process.env.YODECK_API_TOKEN;
+          assert(token && token.startsWith("yodeck:"), "Geen geldige tijdelijke sleutel ingesteld.");
+          const get = async (path) => {
+            const response = await fetch("https://app.yodeck.com/api/v2/" + path, { headers: { Authorization: "Token " + token, Accept: "application/json" }, signal: AbortSignal.timeout(25000), redirect: "error" });
+            assert(response.ok, "Yodeck-verzoek mislukt: HTTP " + response.status);
+            return response.json();
+          };
+          const playlist = await get("playlists/40371241");
+          assert.equal(playlist.name, "Content Scherm Bar - rechtstreeks");
+          assert(Array.isArray(playlist.items) && playlist.items.length >= 28);
+          const screen = await get("screens/725950");
+          assert.equal(screen.name, "Bar");
+          console.log("OK: de tijdelijke sleutel geeft toegang tot uitsluitend de gevraagde controle van afspeellijst en barscherm. Geen account-, media- of schermgegevens worden geexporteerd.");
+          JS
