@@ -82,6 +82,8 @@ export function liveView(category, brandImage, sourceUrl = "/api/schedule") {
     #livinus-live .versus{text-align:center;font-size:19px;color:#546a7a}
     #livinus-live .courts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 24px;margin-top:13px;font-size:20px;line-height:23px;font-weight:650;color:#e8eef4}
     #livinus-live .fallback{position:absolute;inset:0;width:1920px;height:1080px;object-fit:fill}
+    #livinus-live .loading{position:absolute;left:100px;right:100px;top:380px;text-align:center}
+    #livinus-live .loading-message{font-size:32px;line-height:1.4;color:#d9e3ed}
   `;
   host.appendChild(css);
   const element = (tag, className, text) => {
@@ -94,9 +96,10 @@ export function liveView(category, brandImage, sourceUrl = "/api/schedule") {
     if (currentBoard) currentBoard.style.transform = "translate(-50%,-50%) scale(" + Math.min(innerWidth / 1920, innerHeight / 1080) + ")";
   };
   currentBoard = element("div", "board");
-  const fallback = element("img", "fallback");
-  fallback.src = brandImage;
-  fallback.alt = "";
+  const fallback = element("div", "loading");
+  fallback.appendChild(element("h1", "event", "KERST FUNTORNOOI"));
+  fallback.appendChild(element("h2", "category", category.toUpperCase()));
+  fallback.appendChild(element("p", "loading-message", "Live-uitslagen worden geladen…"));
   currentBoard.appendChild(fallback);
   host.appendChild(currentBoard);
   scale();

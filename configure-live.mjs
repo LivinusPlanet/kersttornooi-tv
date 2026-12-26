@@ -133,7 +133,7 @@ for (const [category, target] of replacements) {
   assert(verified.name === liveName(category), "LIVE_NAME_MISMATCH");
   assert(verified.media_origin?.type === "webpage", "LIVE_TYPE_MISMATCH");
   const nativeUrl = "https://livinusplanet.github.io/kersttornooi-tv/tv.html?category=" + encodeURIComponent(category) + "&v=20261226-native-1";
-  assert(verified.arguments?.play_from_url === nativeUrl, "NATIVE_URL_MISMATCH");
+  assert([nativeUrl, nativeUrl.replace("native-1", "native-2")].includes(verified.arguments?.play_from_url), "NATIVE_URL_MISMATCH");
   assert([false, "false", 0].includes(verified.arguments?.run_script), "NATIVE_PAGE_USES_EXTRA_SCRIPT");
   target.liveId = liveId;
 }
