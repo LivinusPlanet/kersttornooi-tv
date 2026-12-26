@@ -1,0 +1,24 @@
+name: Publiceer live eindronde
+on:
+  push:
+    paths:
+      - configure-finals.mjs
+      - .github/workflows/yodeck-finals.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: yodeck-live-instellen
+  cancel-in-progress: false
+jobs:
+  finals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Controleer scoreverwerking en eindronde
+        run: node --test live-view.test.mjs
+      - name: Publiceer de eindronde in de bestaande afspeellijst
+        run: node configure-finals.mjs
+        env:
+          YODECK_API_TOKEN: ${{ secrets.YODECK_API_TOKEN }}

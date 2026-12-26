@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
-import { CATEGORIES, validMatches, ownScores, createYodeckScript } from "./live-view.mjs";
+import { CATEGORIES, validMatches, ownScores, bracketFor, createYodeckScript } from "./live-view.mjs";
 
 function fixture() {
   const data = { date: "2026-12-26", matches: [], standings: [] };
@@ -37,6 +37,27 @@ test("bevestigde eindrondes worden zonder verzonnen deelnemers meegenomen", () =
   const data = fixture();
   data.matches.push({ ...data.matches[0], id: "HF-1", stage: "semi", time: "16:00", end: "16:20", score: null });
   assert.equal(validMatches(data, "Mannen A").at(-1).id, "HF-1");
+});
+test("eindronde neemt winnaars over zonder een onbekende finale-uitslag in te vullen", () => {
+  const a = { id: "S-1-1", stage: "semi", home: ["A", "B"], away: ["C", "D"], score: [9, 7] };
+  const b = { id: "S-1-2", stage: "semi", home: ["E", "F"], away: ["G", "H"], score: null };
+  const bracket = bracketFor([b, a]);
+  assert.deepEqual(bracket.final.home, ["A", "B"]);
+  assert.deepEqual(bracket.final.away, ["Winnaar halve finale 2"]);
+  assert.equal(bracket.final.score, null);
+  assert.equal(bracket.final.time, undefined);
+  assert.equal(bracket.finalPublished, false);
+  b.score = [6, 9];
+  assert.deepEqual(bracketFor([a, b]).final.away, ["G", "H"]);
+  a.score = [7, 7];
+  assert.deepEqual(bracketFor([a, b]).final.home, ["Winnaar halve finale 1"]);
+});
+test("gepubliceerde finale bepaalt de deelnemersvolgorde en de echte finalestand", () => {
+  const final = { id: "F-1", stage: "final", home: ["G", "H"], away: ["A", "B"], score: [6, 9], time: "16:30", court: 1 };
+  const bracket = bracketFor([final]);
+  assert.equal(bracket.final, final);
+  assert.equal(bracket.finalPublished, true);
+  assert.deepEqual(ownScores(bracket.final), ["6", "9"]);
 });
 test("Yodeck-compatibele JavaScript voor iedere reeks", () => {
   for (const category of CATEGORIES) {

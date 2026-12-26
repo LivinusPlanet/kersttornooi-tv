@@ -87,11 +87,7 @@ const targets = [
   { index: 4, name: "05_5", category: "Mannen A" },
   { index: 5, name: "06_6", category: "Mannen B" },
   { index: 6, name: "07_7", category: "Vrouwen A" },
-  { index: 7, name: "08_8", category: "Vrouwen B" },
-  { index: 18, name: "19_25", category: "Mannen A" },
-  { index: 19, name: "20_26", category: "Mannen B" },
-  { index: 20, name: "21_27", category: "Vrouwen A" },
-  { index: 21, name: "22_28", category: "Vrouwen B" }
+  { index: 7, name: "08_8", category: "Vrouwen B" }
 ];
 phase = "controle van de acht bestaande schemaposities";
 const targetIds = targets.map(t => Number(playlist.items[t.index].id));
@@ -150,12 +146,12 @@ const items = playlist.items.map((item, index) => ({
   priority: item.priority,
   duration: item.duration
 }));
-assert.equal(updates.size, 8);
+assert.equal(updates.size, 4);
 let changed = false;
 const normalized = list => list.map(i => [Number(i.id), i.type, i.priority, i.duration]);
 const alreadyConfigured = JSON.stringify(normalized(playlist.items)) === JSON.stringify(normalized(items));
 if (!alreadyConfigured) assert(process.env.YODECK_APPLY_LIVE === "1", "Afspeellijst wijkt af; alleen controle uitgevoerd.");
-phase = "veilige vervanging van de acht schemaposities";
+phase = "veilige vervanging van de vier eerste schemaposities";
 if (!alreadyConfigured) try {
   await request("playlists/" + PLAYLIST, "PATCH", { items });
   changed = true;
@@ -185,12 +181,12 @@ if (changed) {
   inspect(push);
   assert(statuses.length > 0 && statuses.every(Boolean), "Publicatie nog niet bevestigd.");
 } else {
-  console.log("OK: de acht schemaposities bevatten de geverifieerde livepagina's al; geen afspeellijst of schermpublicatie gewijzigd.");
+  console.log("OK: de vier eerste schemaposities bevatten de geverifieerde livepagina's al; geen afspeellijst of schermpublicatie gewijzigd.");
 }
 phase = "nieuwe schermopname";
 try { await request("screens/" + SCREEN + "/refresh-screenshot", "POST"); console.log("OK: nieuwe schermopname aangevraagd."); }
 catch { console.log("Schermopname niet automatisch aangevraagd; controleer het barscherm in Yodeck."); }
-console.log("OK: vier liveweergaven en acht bestaande posities gecontroleerd; verversing elke 3 seconden; volgorde en afspeeltijden behouden.");
+console.log("OK: vier liveweergaven en vier eerste posities gecontroleerd; verversing elke 3 seconden; volgorde en afspeeltijden behouden.");
 }
 
 main().catch(error => {

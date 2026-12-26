@@ -39,7 +39,25 @@ export function ownScores(match) {
   return match.score === null ? ["", ""] : [String(match.score[0]), String(match.score[1])];
 }
 
-export function liveView(category, brandImage, sourceUrl = "/api/schedule") {
+export function bracketFor(matches) {
+  const semis = matches.filter(m => m.stage === "semi").sort((a, b) => a.id.localeCompare(b.id));
+  const published = matches.find(m => m.stage === "final");
+  const winner = match => {
+    if (!match || !Array.isArray(match.score) || match.score[0] === match.score[1]) return null;
+    return match.score[0] > match.score[1] ? match.home : match.away;
+  };
+  return {
+    semis,
+    finalPublished: Boolean(published),
+    final: published || {
+      stage: "final", score: null,
+      home: winner(semis[0]) || ["Winnaar halve finale 1"],
+      away: winner(semis[1]) || ["Winnaar halve finale 2"]
+    }
+  };
+}
+
+export function liveView(category, brandImage, sourceUrl = "/api/schedule", view = "all") {
   if (window.__livinusLiveStop) window.__livinusLiveStop();
   let running = true;
   let timer;
@@ -84,6 +102,18 @@ export function liveView(category, brandImage, sourceUrl = "/api/schedule") {
     #livinus-live .fallback{position:absolute;inset:0;width:1920px;height:1080px;object-fit:fill}
     #livinus-live .loading{position:absolute;left:100px;right:100px;top:380px;text-align:center}
     #livinus-live .loading-message{font-size:32px;line-height:1.4;color:#d9e3ed}
+    #livinus-live .knockout{height:790px;display:grid;grid-template-columns:1fr 1fr;gap:60px}
+    #livinus-live .ko-semis{display:grid;grid-template-rows:1fr 1fr;gap:24px;min-width:0}
+    #livinus-live .ko-final-column{display:flex;align-items:center;min-width:0}
+    #livinus-live .ko-card{background:#fff;color:#10273a;padding:20px 28px;border-left:7px solid #ff6500;min-width:0;display:flex;flex-direction:column;justify-content:center}
+    #livinus-live .ko-card.ko-final{width:100%;min-height:440px;border:7px solid #ff6500;padding:24px 28px}
+    #livinus-live .ko-title{font-size:30px;font-weight:800;line-height:36px;color:#df5400;margin:0 0 5px}
+    #livinus-live .ko-meta{font-size:24px;line-height:30px;font-weight:700;color:#24475f;margin:0 0 12px}
+    #livinus-live .ko-team{display:grid;grid-template-columns:minmax(0,1fr) 116px;align-items:center;min-height:90px;padding:10px 0;gap:14px}
+    #livinus-live .ko-team+.ko-team{border-top:2px solid #d5e0e8}
+    #livinus-live .ko-name{display:block;font-size:32px;line-height:39px;font-weight:750;white-space:nowrap}
+    #livinus-live .ko-score{font-size:46px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    #livinus-live .ko-score.winner{color:#df5400}
   `;
   host.appendChild(css);
   const element = (tag, className, text) => {
@@ -108,10 +138,10 @@ export function liveView(category, brandImage, sourceUrl = "/api/schedule") {
     const board = element("div", "board");
     board.style.visibility = "hidden";
     const header = element("header", "header");
-    header.appendChild(element("h1", "event", "KERST FUNTORNOOI"));
+    header.appendChild(element("h1", "event", view === "eindronde" ? "KERST FUNTORNOOI · EINDRONDE" : "KERST FUNTORNOOI"));
     header.appendChild(element("h2", "category", category.toUpperCase()));
     const players = Array.isArray(data.players) ? data.players.filter(p => p.category === category).length : 0;
-    header.appendChild(element("p", "details", "26 DECEMBER 2026" + (players ? " · " + players + " SPELERS" : "") + " · " + matches.length + " WEDSTRIJDEN"));
+    header.appendChild(element("p", "details", view === "eindronde" ? "26 DECEMBER 2026 · HALVE FINALES EN FINALE" : "26 DECEMBER 2026" + (players ? " · " + players + " SPELERS" : "") + " · " + matches.length + " WEDSTRIJDEN"));
     const brand = element("div", "brand");
     const logo = element("img");
     logo.src = brandImage;
@@ -119,9 +149,40 @@ export function liveView(category, brandImage, sourceUrl = "/api/schedule") {
     brand.appendChild(logo);
     header.appendChild(brand);
     board.appendChild(header);
+    let rowHeight = 104;
+    if (view === "eindronde") {
+      const bracket = bracketFor(matches);
+      const card = (match, label, isFinal) => {
+        const box = element("section", "ko-card" + (isFinal ? " ko-final" : ""));
+        box.dataset.stage = isFinal ? "final" : "semi";
+        if (match && match.id) box.dataset.matchId = match.id;
+        box.appendChild(element("h3", "ko-title", label));
+        box.appendChild(element("p", "ko-meta", match && match.time && match.court ? "NOT BEFORE " + match.time + " · TERREIN " + match.court : "Tijd en terrein volgen na bevestiging"));
+        const pairs = match ? [match.home, match.away] : [["Deelnemers volgen"], ["Deelnemers volgen"]];
+        const scores = match ? ownScores(match) : ["", ""];
+        for (let side = 0; side < 2; side++) {
+          const team = element("div", "ko-team");
+          const names = element("div", "ko-names");
+          for (const name of pairs[side]) names.appendChild(element("span", "ko-name", name));
+          team.appendChild(names);
+          const won = match && match.score !== null && match.score[side] > match.score[1 - side];
+          team.appendChild(element("div", "ko-score" + (won ? " winner" : ""), (won ? "✓ " : "") + scores[side]));
+          box.appendChild(team);
+        }
+        return box;
+      };
+      const knockout = element("main", "knockout");
+      const semis = element("div", "ko-semis");
+      for (let i = 0; i < 2; i++) semis.appendChild(card(bracket.semis[i], "HALVE FINALE " + (i + 1), false));
+      knockout.appendChild(semis);
+      const finalColumn = element("div", "ko-final-column");
+      finalColumn.appendChild(card(bracket.final, "FINALE", true));
+      knockout.appendChild(finalColumn);
+      board.appendChild(knockout);
+    } else {
     const columns = element("main", "columns");
     const split = Math.ceil(matches.length / 2);
-    const rowHeight = Math.min(104, Math.floor(752 / split));
+    rowHeight = Math.min(104, Math.floor(752 / split));
     for (let columnIndex = 0; columnIndex < 2; columnIndex++) {
       const column = element("div", "column");
       const labels = element("div", "row labels");
@@ -155,6 +216,7 @@ export function liveView(category, brandImage, sourceUrl = "/api/schedule") {
       columns.appendChild(column);
     }
     board.appendChild(columns);
+    }
     const courts = element("footer", "courts");
     const courtNames = new Map(data.matches.map(m => [m.court, m.courtName]));
     for (const court of [1, 2, 3, 4, 5, 6]) courts.appendChild(element("div", "", court + (courtNames.get(court) ? " · " + courtNames.get(court) : "")));
@@ -168,6 +230,11 @@ export function liveView(category, brandImage, sourceUrl = "/api/schedule") {
         size -= 0.5;
         name.style.fontSize = size + "px";
       }
+      if (name.scrollWidth > name.clientWidth + 1) fits = false;
+    }
+    for (const name of board.querySelectorAll(".ko-name")) {
+      let size = 32;
+      while (name.scrollWidth > name.clientWidth + 1 && size > 24) { size -= 0.5; name.style.fontSize = size + "px"; }
       if (name.scrollWidth > name.clientWidth + 1) fits = false;
     }
     if (!fits) { board.remove(); throw new Error("Naam past niet"); }
@@ -198,7 +265,7 @@ export function liveView(category, brandImage, sourceUrl = "/api/schedule") {
 export function createYodeckScript(category, brandImage) {
   if (!CATEGORIES.includes(category)) throw new Error("Onbekende reeks");
   if (typeof brandImage !== "string" || !brandImage.startsWith("https://")) throw new Error("Logo-asset ontbreekt");
-  const code = "(function(){" + validMatches.toString() + ";" + ownScores.toString() + ";" + liveView.toString() + ";liveView(" + JSON.stringify(category) + "," + JSON.stringify(brandImage) + ");})();";
+  const code = "(function(){" + validMatches.toString() + ";" + ownScores.toString() + ";" + bracketFor.toString() + ";" + liveView.toString() + ";liveView(" + JSON.stringify(category) + "," + JSON.stringify(brandImage) + ");})();";
   if (code.includes("'") || code.includes("\\") || code.includes('"""')) throw new Error("Niet-ondersteund teken in Yodeck-script");
   return 'runScript("""' + code + '""")';
 }
