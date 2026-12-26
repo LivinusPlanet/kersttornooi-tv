@@ -97,7 +97,7 @@ async function main() {
     if (matches.length) {
       live = await request("media/" + matches[0].id);
       assert(live.media_origin && live.media_origin.type === "webpage", "FINAL_ASSET_TYPE_MISMATCH");
-      assert(live.arguments && [url, url.replace("20261226-finals-1", "20261226-style-1")].includes(live.arguments.play_from_url) && !live.arguments.run_script && !live.arguments.media_fallback, "FINAL_ASSET_SETTINGS_MISMATCH");
+      assert(live.arguments && [url, url.replace("20261226-finals-1", "20261226-style-1"), url.replace("20261226-finals-1", "20261226-style-2")].includes(live.arguments.play_from_url) && !live.arguments.run_script && !live.arguments.media_fallback, "FINAL_ASSET_SETTINGS_MISMATCH");
     } else {
       live = await request("media", "POST", {
         name, media_origin: template.media_origin, default_duration: 15,
@@ -107,7 +107,7 @@ async function main() {
       });
     }
     const saved = await request("media/" + live.id);
-    assert(saved.name === name && saved.media_origin.type === "webpage" && [url, url.replace("20261226-finals-1", "20261226-style-1")].includes(saved.arguments.play_from_url), "FINAL_ASSET_VERIFICATION_FAILED");
+    assert(saved.name === name && saved.media_origin.type === "webpage" && [url, url.replace("20261226-finals-1", "20261226-style-1"), url.replace("20261226-finals-1", "20261226-style-2")].includes(saved.arguments.play_from_url), "FINAL_ASSET_VERIFICATION_FAILED");
     assert(!saved.arguments.run_script && !saved.arguments.media_fallback, "FINAL_ASSET_HAS_STATIC_FALLBACK");
     replacements.set(target.index, Number(saved.id));
   }

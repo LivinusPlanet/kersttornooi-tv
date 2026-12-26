@@ -83,16 +83,16 @@ export function liveView(category, brandImage, sourceUrl = "/api/schedule", view
     #livinus-live .header .event{position:absolute;left:542px;right:0;top:0;font-size:64px;line-height:74px;color:#fff;white-space:nowrap}
     #livinus-live .header .category{position:absolute;left:542px;right:0;top:82px;height:66px;background:#ff6500;color:#fff;font-size:46px;line-height:66px;font-style:italic;clip-path:polygon(2% 0,100% 0,98% 100%,0 100%)}
     #livinus-live .header .details{position:absolute;left:542px;right:0;top:161px;color:#fff;font-size:30px;line-height:38px;font-weight:650}
-    #livinus-live .brand{position:absolute;left:0;top:10px;width:450px;height:162px;overflow:hidden}
-    #livinus-live .brand img{position:absolute;width:2468.571px;height:1388.571px;max-width:none;left:-1980px;top:-38.571px}
+    #livinus-live .brand{position:absolute;left:0;top:10px;width:450px;height:162px;overflow:hidden;mix-blend-mode:screen}
+    #livinus-live .brand img{position:absolute;width:2468.571px;height:1388.571px;max-width:none;left:-1980px;top:-38.571px;filter:grayscale(1) contrast(2)}
     #livinus-live .columns{display:grid;grid-template-columns:1fr 1fr;gap:28px;height:720px}
     #livinus-live .column{min-width:0}
-    #livinus-live .row{display:grid;grid-template-columns:103px 44px minmax(0,1fr) 58px 14px minmax(0,1fr) 58px;align-items:center;padding:0 10px;color:#10273a;background:#fff;border-bottom:2px solid #163349;min-width:0}
+    #livinus-live .row{display:grid;grid-template-columns:126px 64px minmax(0,1fr) 62px 12px minmax(0,1fr) 62px;align-items:center;padding:0 10px;color:#10273a;background:#fff;border-bottom:2px solid #163349;min-width:0}
     #livinus-live .row.alt{background:#e8eff5}
     #livinus-live .row.final{border-left:6px solid #ff6500;padding-left:4px}
-    #livinus-live .labels{height:38px;background:#ff6500;color:#fff;font-size:20px;font-weight:800;border:0;clip-path:polygon(1% 0,100% 0,99% 100%,0 100%)}
+    #livinus-live .labels{height:38px;background:#ff6500;color:#fff;font-size:18px;font-weight:800;border:0;clip-path:polygon(1% 0,100% 0,99% 100%,0 100%)}
     #livinus-live .clock{text-align:center;line-height:1.04;font-weight:800}
-    #livinus-live .not-before{display:block;font-size:18px}
+    #livinus-live .not-before{display:block;font-size:18px;font-weight:600;white-space:nowrap}
     #livinus-live .time{display:block;font-size:27px;color:#e95a00;margin-top:3px}
     #livinus-live .stage{display:block;font-size:14px;color:#193b54;margin-top:3px}
     #livinus-live .court{text-align:center;font-size:24px;font-weight:800}

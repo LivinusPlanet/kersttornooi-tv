@@ -4,11 +4,13 @@ import { CATEGORIES, validMatches } from "./live-view.mjs";
 
 const BASE = "https://app.yodeck.com/api/v2/";
 const SITE = "https://livinusplanet.github.io/kersttornooi-tv/";
-const VERSION = "20261226-style-1";
+const VERSION = "20261226-style-2";
 const PLAYLIST = 40371241;
 const SCREEN = 725950;
 const token = process.env.YODECK_API_TOKEN;
 let phase = "voorcontrole";
+let lastApiRequest = 0;
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const access = () => {
   assert(Date.now() < Date.parse("2026-12-26T21:00:00Z"), "ACCESS_EXPIRED");
   assert(token && token.startsWith("yodeck:"), "TOKEN_MISSING");
@@ -16,13 +18,28 @@ const access = () => {
 async function request(path, method = "GET", body) {
   access();
   assert(!path.includes("://") && !path.includes(".."), "UNEXPECTED_DESTINATION");
+  for (let attempt = 0; attempt < 4; attempt++) {
+  await pause(Math.max(0, lastApiRequest + 1500 - Date.now()));
+  access();
+  lastApiRequest = Date.now();
   const response = await fetch(BASE + path, {
     method, redirect: "error", signal: AbortSignal.timeout(30000),
     headers: { Authorization: "Token " + token, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {})
   });
+  if (response.status === 429) {
+    const header = response.headers.get("retry-after");
+    const seconds = Number(header);
+    const retryMs = header && Number.isFinite(seconds) ? seconds * 1000 : header ? Date.parse(header) - Date.now() : 30000;
+    assert(Number.isFinite(retryMs) && retryMs <= 60000, "HTTP_429");
+    console.log("Yodeck vraagt een korte pauze; de update wordt veilig hervat.");
+    await pause(Math.max(5000, retryMs));
+    continue;
+  }
   assert(response.ok, "HTTP_" + response.status);
   return response.status === 204 ? null : response.json();
+  }
+  throw new Error("HTTP_429");
 }
 const normalize = items => items.map(i => [Number(i.id), i.type, i.priority, i.duration]);
 async function main() {
@@ -63,7 +80,7 @@ async function main() {
       const name = "Kerst Funtornooi 2026 - " + category + (finals ? " - EINDRONDE LIVE" : " - LIVE");
       assert(media.name === name && media.media_origin.type === "webpage", "LIVE_ASSET_MISMATCH");
       const prefix = SITE + "tv.html?category=" + encodeURIComponent(category) + (finals ? "&view=eindronde" : "") + "&v=";
-      const accepted = [prefix + VERSION, prefix + (finals ? "20261226-finals-1" : "20261226-native-2")];
+      const accepted = [prefix + VERSION, prefix + "20261226-style-1", prefix + (finals ? "20261226-finals-1" : "20261226-native-2")];
       assert(media.arguments && accepted.includes(media.arguments.play_from_url), "UNEXPECTED_LIVE_URL");
       assert([false, "false", 0].includes(media.arguments.run_script) && !media.arguments.media_fallback, "LIVE_SETTINGS_CHANGED");
       targets.push({ media, url: prefix + VERSION });
