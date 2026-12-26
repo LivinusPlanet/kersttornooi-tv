@@ -164,6 +164,18 @@ try {
 }
 phase = "publicatie naar het barscherm";
 const push = await request("screens/" + SCREEN + "/push", "POST", { use_download_timeslots: false });
+const knownStatuses = ["successful", "success", "failed", "error", "pending", "queued", "in_progress"];
+console.log("Publicatie-status: " + (knownStatuses.includes(push?.status) ? push.status : "anders"));
+const errorText = JSON.stringify(push?.errors || {});
+const errorCodes = [...new Set(errorText.match(/err_[0-9]+/g) || [])];
+const errorFields = Object.keys(push?.errors || {}).filter(k => /^[a-z_]+$/.test(k));
+const reasons = [
+  ["takeover", /takeover/i], ["permission", /permission|forbidden|not allowed|access/i],
+  ["offline", /offline|not connected/i], ["unchanged", /no changes|already|up.to.date/i],
+  ["unsupported", /support|incompatib/i], ["empty", /no content|empty/i],
+  ["media", /media|playlist|layout/i], ["download", /download/i]
+].filter(([, pattern]) => pattern.test(errorText)).map(([name]) => name);
+console.log("Publicatie-diagnose: " + JSON.stringify({ fields: errorFields, codes: errorCodes, reasons }));
 assert.equal(push.status, "successful", "Afspeellijst opgeslagen; publicatie nog niet bevestigd.");
 console.log("OK: vier liveweergaven op acht bestaande posities; verversing elke 3 seconden; volgorde en afspeeltijden behouden; publicatie bevestigd.");
 }
