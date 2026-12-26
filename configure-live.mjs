@@ -23,8 +23,15 @@ async function request(path, method = "GET", body) {
   });
   if (!response.ok) {
     let fields = [];
-    try { fields = Object.keys(await response.json()).filter(k => /^[a-z_]+$/.test(k)); } catch {}
-    throw new Error("Yodeck-verzoek " + method + " mislukt: HTTP " + response.status + (fields.length ? "; velden: " + fields.join(", ") : ""));
+    let codes = [];
+    try {
+      const error = await response.json();
+      fields = Object.keys(error).filter(k => /^[a-z_]+$/.test(k));
+      const text = JSON.stringify(error);
+      codes = [...new Set(text.match(/err_[0-9]+/g) || [])];
+      fields.push(...["media_origin", "source", "format", "play_from_url", "media_fallback", "refresh_rate", "script_code", "workspace"].filter(k => text.includes(k)));
+    } catch {}
+    throw new Error("Yodeck-verzoek " + method + " mislukt: HTTP " + response.status + (fields.length ? "; velden: " + fields.join(", ") : "") + (codes.length ? "; codes: " + codes.join(", ") : ""));
   }
   if (response.status === 204) return null;
   return response.json();
@@ -116,7 +123,7 @@ for (const [category, target] of replacements) {
   } else {
     live = await request("media", "POST", {
       name: liveName(category),
-      media_origin: { type: "webpage", source: "url", format: null },
+      media_origin: { type: "webpage", source: null, format: null },
       description: "Rechtstreekse uitslagen, elke 3 seconden bijgewerkt; zonder bron of controletijdstip.",
       default_duration: 15,
       arguments: argumentsValue,
