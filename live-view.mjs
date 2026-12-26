@@ -63,7 +63,7 @@ export function liveView(category, brandImage) {
     #livinus-live .details{font-size:20px;line-height:28px;color:#d9e3ed;margin:0}
     #livinus-live .brand{position:absolute;right:4px;top:6px;width:350px;height:126px;overflow:hidden}
     #livinus-live .brand img{position:absolute;width:1920px;height:1080px;max-width:none;left:-1540px;top:-30px}
-    #livinus-live .columns{display:grid;grid-template-columns:1fr 1fr;gap:28px;height:828px}
+    #livinus-live .columns{display:grid;grid-template-columns:1fr 1fr;gap:28px;height:790px}
     #livinus-live .column{min-width:0}
     #livinus-live .row{display:grid;grid-template-columns:103px 44px minmax(0,1fr) 58px 14px minmax(0,1fr) 58px;align-items:center;padding:0 10px;color:#10273a;background:#fff;border-bottom:2px solid #163349;min-width:0}
     #livinus-live .row.alt{background:#e8eff5}
@@ -118,7 +118,7 @@ export function liveView(category, brandImage) {
     board.appendChild(header);
     const columns = element("main", "columns");
     const split = Math.ceil(matches.length / 2);
-    const rowHeight = Math.min(108, Math.floor(790 / split));
+    const rowHeight = Math.min(104, Math.floor(752 / split));
     for (let columnIndex = 0; columnIndex < 2; columnIndex++) {
       const column = element("div", "column");
       const labels = element("div", "row labels");
@@ -131,9 +131,10 @@ export function liveView(category, brandImage) {
         const clock = element("div", "clock");
         clock.appendChild(element("span", "not-before", "NOT BEFORE"));
         clock.appendChild(element("span", "time", match.time));
-        if (match.stage !== "pool") clock.appendChild(element("span", "stage", match.stage === "semi" ? "HALVE FINALE" : "FINALE"));
         row.appendChild(clock);
-        row.appendChild(element("div", "court", match.court));
+        const court = element("div", "court", match.court);
+        if (match.stage !== "pool") court.appendChild(element("span", "stage", match.stage === "semi" ? "HF" : "FIN"));
+        row.appendChild(court);
         const scores = ownScores(match);
         for (let pairIndex = 0; pairIndex < 2; pairIndex++) {
           if (pairIndex) row.appendChild(element("span", "versus", "-"));
@@ -158,7 +159,8 @@ export function liveView(category, brandImage) {
     host.appendChild(board);
     let fits = true;
     for (const name of board.querySelectorAll(".name")) {
-      let size = 26;
+      let size = Math.min(26, Math.floor((rowHeight - 8) / 2.3));
+      name.style.fontSize = size + "px";
       while (name.scrollWidth > name.clientWidth + 1 && size > 19) {
         size -= 0.5;
         name.style.fontSize = size + "px";

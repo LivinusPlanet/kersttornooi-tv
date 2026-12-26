@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createYodeckScript, CATEGORIES, validMatches } from "./live-view.mjs";
 
 const EXPIRES = Date.parse("2026-12-26T21:00:00Z");
@@ -52,6 +53,18 @@ async function listMedia(query) {
 }
 
 async function main() {
+phase = "publicatie van de openbare livecode";
+const codeUrl = "https://livinusplanet.github.io/kersttornooi-tv/browser-live.js?v=" + (process.env.GITHUB_SHA || "20261226");
+const expectedCode = (await readFile(new URL("./browser-live.js", import.meta.url), "utf8")).replaceAll("\r", "").trim();
+let hosted = false;
+for (let attempt = 0; attempt < 30; attempt++) {
+  try {
+    const response = await fetch(codeUrl, { cache: "no-store", signal: AbortSignal.timeout(10000), redirect: "error" });
+    if (response.ok && (await response.text()).replaceAll("\r", "").trim() === expectedCode) { hosted = true; break; }
+  } catch {}
+  await new Promise(resolve => setTimeout(resolve, 3000));
+}
+assert(hosted, "Openbare livecode is nog niet gepubliceerd.");
 phase = "openbare broncontrole";
 const sourceResponse = await fetch("https://kersttornooi.livinus-planet.be/api/schedule", { headers: { Accept: "application/json", "Cache-Control": "no-cache" }, signal: AbortSignal.timeout(25000), redirect: "error" });
 phase = "openbare broncontrole (HTTP " + sourceResponse.status + ")";
@@ -92,7 +105,6 @@ const webpageOrigin = nativeDetail.media_origin;
 phase = "controle van het native scriptformaat";
 const nativeScript = nativeDetail.arguments?.script_code;
 assert(nativeScript, "Het geverifieerde native script ontbreekt.");
-console.log(JSON.stringify({ scriptSchemaType: typeof nativeScript, scriptIsArray: Array.isArray(nativeScript), scriptIsJson: typeof nativeScript === "string" && ["{", "["].includes(nativeScript.trimStart()[0]), argumentFields: Object.keys(nativeDetail.arguments || {}).filter(k => /^[a-z_]+$/.test(k)) }));
 const sampleInner = 'document.body.style.backgroundColor = "#081e32";';
 function nativeEncoding(generated) {
   if (typeof nativeScript === "string" && nativeScript.trimStart().startsWith("runScript(")) return generated;
@@ -108,6 +120,7 @@ function nativeEncoding(generated) {
   let substitutions = 0;
   const replace = value => {
     if (typeof value === "string" && value.includes(sampleInner)) { substitutions++; return value.replace(sampleInner, inner); }
+    if (typeof value === "string" && (value.includes("function liveView(") || value.includes("window.livinusLiveView("))) { substitutions++; return value.trimStart().startsWith("runScript(") ? generated : inner; }
     if (Array.isArray(value)) return value.map(replace);
     if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, val]) => [key, replace(val)]));
     return value;
@@ -141,7 +154,8 @@ for (const [category, target] of replacements) {
   assert(typeof fallback.thumbnail_url === "string" && fallback.thumbnail_url.startsWith("https://"), "Oorspronkelijke logo-asset ontbreekt.");
   let brandImage = fallback.thumbnail_url;
   if (brandImage.endsWith("/resized.jpg") && ["png", ".png"].includes(String(fallback.file_extension).toLowerCase())) brandImage = brandImage.slice(0, -11) + "original.png";
-  const generatedScript = createYodeckScript(category, brandImage);
+  const bootstrap = "(function(){var p=document.createElement(\"img\");p.src=" + JSON.stringify(brandImage) + ";p.style.cssText=\"position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#081e32;z-index:2147483645\";document.body.appendChild(p);var s=document.createElement(\"script\");s.src=" + JSON.stringify(codeUrl) + ";s.onload=function(){window.livinusLiveView(" + JSON.stringify(category) + "," + JSON.stringify(brandImage) + ");};document.head.appendChild(s);})();";
+  const generatedScript = 'runScript("""' + bootstrap + '""")';
   const argumentsValue = {
     play_from_url: "https://kersttornooi.livinus-planet.be/speelschema?tv=" + encodeURIComponent(category),
     media_fallback: Number(fallback.id),

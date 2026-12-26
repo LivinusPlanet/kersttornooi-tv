@@ -1,0 +1,192 @@
+(function(){
+function validMatches(data, category) {
+  const expected = { "Mannen A": true, "Mannen B": true, "Vrouwen A": true, "Vrouwen B": true };
+  if (!data || data.date !== "2026-12-26" || !Array.isArray(data.matches)) throw new Error("Onvolledige bron");
+  if (!Object.hasOwn(expected, category)) throw new Error("Onbekende reeks");
+  if (data.matches.length < 4 || data.matches.length > 400 || !Array.isArray(data.standings) || data.standings.length !== 4) throw new Error("Onvolledig schema");
+  const counts = new Map();
+  for (const standing of data.standings) {
+    if (!Object.hasOwn(expected, standing.category) || counts.has(standing.category) || !Number.isInteger(standing.poolMatches) || standing.poolMatches < 1 || standing.poolMatches > 100) throw new Error("Onvolledige voorronde");
+    counts.set(standing.category, standing.poolMatches);
+  }
+  const ids = new Set();
+  const clock = value => {
+    if (typeof value !== "string" || value.length !== 5 || value[2] !== ":") return false;
+    const parts = value.split(":");
+    return parts.every(p => /^[0-9]{2}$/.test(p)) && Number(parts[0]) < 24 && Number(parts[1]) < 60;
+  };
+  for (const match of data.matches) {
+    if (!match || typeof match.id !== "string" || ids.has(match.id)) throw new Error("Dubbele wedstrijd");
+    ids.add(match.id);
+    if (!Object.hasOwn(expected, match.category) || !["pool", "semi", "final"].includes(match.stage)) throw new Error("Onbekende wedstrijd");
+    if (!clock(match.time) || !clock(match.end) || match.end <= match.time) throw new Error("Ongeldig uur");
+    if (!Number.isInteger(match.court) || match.court < 1 || match.court > 6) throw new Error("Ongeldig terrein");
+    for (const pair of [match.home, match.away]) {
+      if (!Array.isArray(pair) || pair.length !== 2 || !pair.every(n => typeof n === "string" && n.trim())) throw new Error("Onvolledig duo");
+    }
+    if (new Set([...match.home, ...match.away]).size !== 4) throw new Error("Speler staat aan beide zijden");
+    if (match.score !== null && (!Array.isArray(match.score) || match.score.length !== 2 || !match.score.every(n => Number.isInteger(n) && n >= 0 && n <= 99))) throw new Error("Ongeldige score");
+  }
+  for (const name of Object.keys(expected)) {
+    if (data.matches.filter(m => m.category === name && m.stage === "pool").length !== counts.get(name)) throw new Error("Onvolledige voorronde");
+    if (data.matches.filter(m => m.category === name && m.stage === "semi").length > 2 || data.matches.filter(m => m.category === name && m.stage === "final").length > 1) throw new Error("Onbekende wedstrijd");
+  }
+  return data.matches.filter(m => m.category === category).sort((a, b) => a.time.localeCompare(b.time) || a.court - b.court || a.id.localeCompare(b.id));
+};
+function ownScores(match) {
+  return match.score === null ? ["", ""] : [String(match.score[0]), String(match.score[1])];
+};
+function liveView(category, brandImage) {
+  if (window.__livinusLiveStop) window.__livinusLiveStop();
+  let running = true;
+  let timer;
+  let previous = "";
+  let currentBoard;
+  let host = document.getElementById("livinus-live");
+  if (host) host.remove();
+  host = document.createElement("section");
+  host.id = "livinus-live";
+  host.style.cssText = "position:fixed;inset:0;background:#081e32;z-index:2147483646;overflow:hidden";
+  document.body.appendChild(host);
+  const css = document.createElement("style");
+  css.textContent = `
+    html,body{margin:0!important;overflow:hidden!important;background:#081e32!important}
+    body>:not(#livinus-live){visibility:hidden!important}
+    #livinus-live *{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}
+    #livinus-live .board{position:absolute;left:50%;top:50%;width:1920px;height:1080px;padding:34px 54px 28px;background:#081e32;color:#fff;transform-origin:center center;overflow:hidden}
+    #livinus-live .header{height:150px;position:relative;text-align:center;padding-right:390px}
+    #livinus-live .event{font-size:38px;line-height:44px;font-weight:800;margin:0}
+    #livinus-live .category{font-size:62px;line-height:70px;color:#ff6500;font-weight:800;margin:0}
+    #livinus-live .details{font-size:20px;line-height:28px;color:#d9e3ed;margin:0}
+    #livinus-live .brand{position:absolute;right:4px;top:6px;width:350px;height:126px;overflow:hidden}
+    #livinus-live .brand img{position:absolute;width:1920px;height:1080px;max-width:none;left:-1540px;top:-30px}
+    #livinus-live .columns{display:grid;grid-template-columns:1fr 1fr;gap:28px;height:790px}
+    #livinus-live .column{min-width:0}
+    #livinus-live .row{display:grid;grid-template-columns:103px 44px minmax(0,1fr) 58px 14px minmax(0,1fr) 58px;align-items:center;padding:0 10px;color:#10273a;background:#fff;border-bottom:2px solid #163349;min-width:0}
+    #livinus-live .row.alt{background:#e8eff5}
+    #livinus-live .row.final{border-left:6px solid #ff6500;padding-left:4px}
+    #livinus-live .labels{height:38px;background:#193b54;color:#fff;font-size:20px;font-weight:800;border:0}
+    #livinus-live .clock{text-align:center;line-height:1.04;font-weight:800}
+    #livinus-live .not-before{display:block;font-size:18px}
+    #livinus-live .time{display:block;font-size:27px;color:#e95a00;margin-top:3px}
+    #livinus-live .stage{display:block;font-size:14px;color:#193b54;margin-top:3px}
+    #livinus-live .court{text-align:center;font-size:24px;font-weight:800}
+    #livinus-live .pair{display:flex;flex-direction:column;justify-content:center;min-width:0;gap:2px;padding:2px 6px;font-size:26px;line-height:1.15;font-weight:750}
+    #livinus-live .name{display:block;white-space:nowrap;letter-spacing:-.3px}
+    #livinus-live .score{font-size:30px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;padding-right:4px;white-space:nowrap}
+    #livinus-live .score.winner{color:#e95a00}
+    #livinus-live .check{font-size:20px;margin-right:3px}
+    #livinus-live .versus{text-align:center;font-size:19px;color:#546a7a}
+    #livinus-live .courts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 24px;margin-top:13px;font-size:20px;line-height:23px;font-weight:650;color:#e8eef4}
+    #livinus-live .fallback{position:absolute;inset:0;width:1920px;height:1080px;object-fit:fill}
+  `;
+  host.appendChild(css);
+  const element = (tag, className, text) => {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  };
+  const scale = () => {
+    if (currentBoard) currentBoard.style.transform = "translate(-50%,-50%) scale(" + Math.min(innerWidth / 1920, innerHeight / 1080) + ")";
+  };
+  currentBoard = element("div", "board");
+  const fallback = element("img", "fallback");
+  fallback.src = brandImage;
+  fallback.alt = "";
+  currentBoard.appendChild(fallback);
+  host.appendChild(currentBoard);
+  scale();
+  window.addEventListener("resize", scale);
+  const draw = (data, matches) => {
+    const board = element("div", "board");
+    board.style.visibility = "hidden";
+    const header = element("header", "header");
+    header.appendChild(element("h1", "event", "KERST FUNTORNOOI"));
+    header.appendChild(element("h2", "category", category.toUpperCase()));
+    const players = Array.isArray(data.players) ? data.players.filter(p => p.category === category).length : 0;
+    header.appendChild(element("p", "details", "26 DECEMBER 2026" + (players ? " � " + players + " SPELERS" : "") + " � " + matches.length + " WEDSTRIJDEN"));
+    const brand = element("div", "brand");
+    const logo = element("img");
+    logo.src = brandImage;
+    logo.alt = "Livinus Planet";
+    brand.appendChild(logo);
+    header.appendChild(brand);
+    board.appendChild(header);
+    const columns = element("main", "columns");
+    const split = Math.ceil(matches.length / 2);
+    const rowHeight = Math.min(104, Math.floor(752 / split));
+    for (let columnIndex = 0; columnIndex < 2; columnIndex++) {
+      const column = element("div", "column");
+      const labels = element("div", "row labels");
+      for (const text of ["TIJD", "VELD", "DUO 1", "", "", "DUO 2", ""]) labels.appendChild(element("span", "", text));
+      column.appendChild(labels);
+      for (const [rowIndex, match] of matches.slice(columnIndex * split, (columnIndex + 1) * split).entries()) {
+        const row = element("div", "row" + (rowIndex % 2 ? " alt" : "") + (match.stage !== "pool" ? " final" : ""));
+        row.style.height = rowHeight + "px";
+        row.dataset.matchId = match.id;
+        const clock = element("div", "clock");
+        clock.appendChild(element("span", "not-before", "NOT BEFORE"));
+        clock.appendChild(element("span", "time", match.time));
+        row.appendChild(clock);
+        const court = element("div", "court", match.court);
+        if (match.stage !== "pool") court.appendChild(element("span", "stage", match.stage === "semi" ? "HF" : "FIN"));
+        row.appendChild(court);
+        const scores = ownScores(match);
+        for (let pairIndex = 0; pairIndex < 2; pairIndex++) {
+          if (pairIndex) row.appendChild(element("span", "versus", "-"));
+          const pair = element("div", "pair");
+          for (const name of (pairIndex ? match.away : match.home)) pair.appendChild(element("span", "name", name));
+          row.appendChild(pair);
+          const won = match.score !== null && match.score[pairIndex] > match.score[1 - pairIndex];
+          const score = element("div", "score" + (won ? " winner" : ""));
+          if (won) score.appendChild(element("span", "check", "V"));
+          score.appendChild(element("span", "", scores[pairIndex]));
+          row.appendChild(score);
+        }
+        column.appendChild(row);
+      }
+      columns.appendChild(column);
+    }
+    board.appendChild(columns);
+    const courts = element("footer", "courts");
+    const courtNames = new Map(data.matches.map(m => [m.court, m.courtName]));
+    for (const court of [1, 2, 3, 4, 5, 6]) courts.appendChild(element("div", "", court + (courtNames.get(court) ? " � " + courtNames.get(court) : "")));
+    board.appendChild(courts);
+    host.appendChild(board);
+    let fits = true;
+    for (const name of board.querySelectorAll(".name")) {
+      let size = Math.min(26, Math.floor((rowHeight - 8) / 2.3));
+      name.style.fontSize = size + "px";
+      while (name.scrollWidth > name.clientWidth + 1 && size > 19) {
+        size -= 0.5;
+        name.style.fontSize = size + "px";
+      }
+      if (name.scrollWidth > name.clientWidth + 1) fits = false;
+    }
+    if (!fits) { board.remove(); throw new Error("Naam past niet"); }
+    const old = currentBoard;
+    currentBoard = board;
+    scale();
+    board.style.visibility = "visible";
+    old.remove();
+  };
+  const update = async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch("/api/schedule?tv=" + Date.now(), { cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal });
+      if (!response.ok) throw new Error("Bron tijdelijk niet beschikbaar");
+      const data = await response.json();
+      const matches = validMatches(data, category);
+      const signature = JSON.stringify({ matches, players: data.players });
+      if (running && signature !== previous) { draw(data, matches); previous = signature; }
+    } catch { /* Behoud het laatste geldige beeld. */ }
+    finally { clearTimeout(timeout); if (running) timer = setTimeout(update, 3000); }
+  };
+  window.__livinusLiveStop = () => { running = false; clearTimeout(timer); window.removeEventListener("resize", scale); };
+  update();
+};
+window.livinusLiveView=liveView;
+})();
+
