@@ -12,6 +12,7 @@ let phase = "voorcontrole";
 let lastRequest = 0;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const normalized = items => items.map(i => [Number(i.id),i.type,i.priority,i.duration]);
+const content = items => items.map(i => [Number(i.id),i.type,i.duration]);
 function access() {
   assert(Date.now() < Date.parse("2026-12-26T21:00:00Z"), "ACCESS_EXPIRED");
   assert(token && token.startsWith("yodeck:"), "TOKEN_MISSING");
@@ -53,22 +54,25 @@ async function main() {
   const kept=playlist.items.filter(i=>!REMOVE.has(Number(i.id))&&Number(i.id)!==WINNER);
   assert.deepEqual(kept.map(i=>Number(i.id)),KEEP,"UNRELATED_CONTENT_CHANGED");
   const original=playlist.items.map(i=>({id:i.id,type:i.type,priority:i.priority,duration:i.duration}));
-  const reference=playlist.items.find(i=>Number(i.id)===39630868)||kept[0];
+  const priorities=playlist.items.map(i=>Number(i.priority));
+  assert(priorities.every(Number.isInteger),"UNKNOWN_PLAYBACK_PRIORITIES");
+  const firstPriority=Math.min(...priorities);
   const total=kept.length+3;
   const positions=new Set([0,Math.floor(total/3),Math.floor(total*2/3)]);
   assert(positions.size===3,"INVALID_WINNER_SPACING");
   const planned=[];
   let next=0;
   for(let index=0;index<total;index++) {
-    if(positions.has(index))planned.push({id:WINNER,type:"media",priority:reference.priority,duration:15});
+    // Yodeck bepaalt de afspeelvolgorde met priority, niet met de volgorde in de JSON-array.
+    if(positions.has(index))planned.push({id:WINNER,type:"media",priority:firstPriority+index,duration:15});
     else {
       const item=kept[next++];
-      planned.push({id:item.id,type:item.type,priority:item.priority,duration:item.duration});
+      planned.push({id:item.id,type:item.type,priority:firstPriority+index,duration:item.duration});
     }
   }
   assert(next===kept.length&&planned.filter(i=>Number(i.id)===WINNER).length===3,"INVALID_WINNER_COUNT");
   assert(!planned.some(i=>REMOVE.has(Number(i.id))),"CHRISTMAS_CONTENT_REMAINS");
-  assert.deepEqual(normalized(planned.filter(i=>Number(i.id)!==WINNER)),normalized(kept),"OTHER_CONTENT_OR_DURATION_CHANGED");
+  assert.deepEqual(content(planned.filter(i=>Number(i.id)!==WINNER)),content(kept),"OTHER_CONTENT_OR_DURATION_CHANGED");
   const officialBefore=kept.find(i=>Number(i.id)===39631590);
   assert(officialBefore&&Number(officialBefore.duration)===1200,"OFFICIAL_TOURNAMENT_APP_CHANGED");
   phase="controle op gelijktijdige wijzigingen";
@@ -93,7 +97,10 @@ async function main() {
   phase="eindcontrole van de volledige afspeellijst";
   const saved=await request("playlists/"+PLAYLIST);
   assert.deepEqual(normalized(saved.items),normalized(planned),"FINAL_PLAYLIST_VERIFICATION_FAILED");
-  const slots=saved.items.flatMap((item,index)=>Number(item.id)===WINNER?[index+1]:[]);
+  const playbackOrder=[...saved.items].sort((a,b)=>Number(a.priority)-Number(b.priority));
+  assert.deepEqual(normalized(playbackOrder),normalized(planned),"PLAYBACK_ORDER_MISMATCH");
+  assert(new Set(saved.items.map(i=>Number(i.priority))).size===saved.items.length,"DUPLICATE_PLAYBACK_PRIORITIES");
+  const slots=playbackOrder.flatMap((item,index)=>Number(item.id)===WINNER?[index+1]:[]);
   assert(slots.length===3&&saved.items.every(i=>!REMOVE.has(Number(i.id))),"FINAL_COUNTS_INVALID");
   console.log("OK: alle acht kersttornooi-livepagina’s en de oude kersttornooiaankondiging staan niet meer in de afspeellijst.");
   console.log("OK: de winnaarsafbeelding staat exact drie keer in de reeks, op posities "+slots.join(", ")+", telkens 15 seconden.");
