@@ -1,10 +1,15 @@
 export const CATEGORIES = ["Mannen A", "Mannen B", "Vrouwen A", "Vrouwen B"];
 
 export function validMatches(data, category) {
-  const expected = { "Mannen A": 14, "Mannen B": 19, "Vrouwen A": 23, "Vrouwen B": 23 };
+  const expected = { "Mannen A": true, "Mannen B": true, "Vrouwen A": true, "Vrouwen B": true };
   if (!data || data.date !== "2026-12-26" || !Array.isArray(data.matches)) throw new Error("Onvolledige bron");
   if (!Object.hasOwn(expected, category)) throw new Error("Onbekende reeks");
-  if (data.matches.length < 79 || data.matches.length > 91) throw new Error("Onvolledig schema");
+  if (data.matches.length < 4 || data.matches.length > 400 || !Array.isArray(data.standings) || data.standings.length !== 4) throw new Error("Onvolledig schema");
+  const counts = new Map();
+  for (const standing of data.standings) {
+    if (!Object.hasOwn(expected, standing.category) || counts.has(standing.category) || !Number.isInteger(standing.poolMatches) || standing.poolMatches < 1 || standing.poolMatches > 100) throw new Error("Onvolledige voorronde");
+    counts.set(standing.category, standing.poolMatches);
+  }
   const ids = new Set();
   const clock = value => {
     if (typeof value !== "string" || value.length !== 5 || value[2] !== ":") return false;
@@ -23,8 +28,9 @@ export function validMatches(data, category) {
     if (new Set([...match.home, ...match.away]).size !== 4) throw new Error("Speler staat aan beide zijden");
     if (match.score !== null && (!Array.isArray(match.score) || match.score.length !== 2 || !match.score.every(n => Number.isInteger(n) && n >= 0 && n <= 99))) throw new Error("Ongeldige score");
   }
-  for (const [name, count] of Object.entries(expected)) {
-    if (data.matches.filter(m => m.category === name && m.stage === "pool").length !== count) throw new Error("Onvolledige voorronde");
+  for (const name of Object.keys(expected)) {
+    if (data.matches.filter(m => m.category === name && m.stage === "pool").length !== counts.get(name)) throw new Error("Onvolledige voorronde");
+    if (data.matches.filter(m => m.category === name && m.stage === "semi").length > 2 || data.matches.filter(m => m.category === name && m.stage === "final").length > 1) throw new Error("Onbekende wedstrijd");
   }
   return data.matches.filter(m => m.category === category).sort((a, b) => a.time.localeCompare(b.time) || a.court - b.court || a.id.localeCompare(b.id));
 }

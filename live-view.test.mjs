@@ -4,8 +4,9 @@ import vm from "node:vm";
 import { CATEGORIES, validMatches, ownScores, createYodeckScript } from "./live-view.mjs";
 
 function fixture() {
-  const data = { date: "2026-12-26", matches: [] };
+  const data = { date: "2026-12-26", matches: [], standings: [] };
   for (const [i, count] of [14, 19, 23, 23].entries()) {
+    data.standings.push({ category: CATEGORIES[i], poolMatches: count });
     for (let n = 0; n < count; n++) data.matches.push({ id: i + "-" + n, category: CATEGORIES[i], stage: "pool", time: "13:00", end: "13:20", court: 1 + n % 6, home: ["Jelle", "Mila"], away: ["Karin", "Lynn D'hoe"], score: n ? null : [18, 24] });
   }
   return data;
@@ -14,6 +15,12 @@ function fixture() {
 test("volledig schema voor alle vier reeksen", () => {
   const data = fixture();
   assert.deepEqual(CATEGORIES.map(c => validMatches(data, c).length), [14, 19, 23, 23]);
+});
+test("officieel gewijzigd aantal wedstrijden wordt live overgenomen", () => {
+  const data = fixture();
+  data.matches = data.matches.filter(m => m.id !== "1-18");
+  data.standings[1].poolMatches = 18;
+  assert.equal(validMatches(data, "Mannen B").length, 18);
 });
 test("score blijft op de eigen duozijde, ook bij onderste winnaar", () => {
   assert.deepEqual(ownScores({ score: [18, 24] }), ["18", "24"]);
