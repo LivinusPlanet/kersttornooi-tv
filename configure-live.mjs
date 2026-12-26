@@ -37,9 +37,9 @@ async function request(path, method = "GET", body) {
   return response.json();
 }
 
-async function listMedia() {
+async function listMedia(query) {
   const media = [];
-  let path = "media?page_size=500";
+  let path = "media?limit=500&" + query;
   for (let page = 0; path && page < 20; page++) {
     const data = await request(path);
     const rows = Array.isArray(data) ? data : data.results || data.items || data.data;
@@ -77,9 +77,18 @@ const targets = [
   { index: 21, name: "22_28", category: "Vrouwen B" }
 ];
 phase = "controle van de acht bestaande schemaposities";
-const existingMedia = await listMedia();
+const targetIds = targets.map(t => Number(playlist.items[t.index].id));
+assert(targetIds.every(Number.isInteger), "Ongeldige schemapositie.");
+const selectedMedia = await listMedia("ids=" + targetIds.join(","));
+const ownLiveMedia = await listMedia("q=" + encodeURIComponent("Kerst Funtornooi 2026 - ") + "&media_type=webpage");
+const existingMedia = [...new Map([...selectedMedia, ...ownLiveMedia].map(m => [Number(m.id), m])).values()];
 const byId = new Map(existingMedia.map(m => [Number(m.id), m]));
 const liveName = c => "Kerst Funtornooi 2026 - " + c + " - LIVE";
+const nativeTemplate = ownLiveMedia.find(m => m.name === liveName("Mannen A"));
+assert(nativeTemplate, "De native liveweergave ontbreekt.");
+const nativeDetail = await request("media/" + nativeTemplate.id);
+assert.equal(nativeDetail.media_origin?.type, "webpage", "Ongeldig native webpaginatype.");
+const webpageOrigin = nativeDetail.media_origin;
 const replacements = new Map();
 for (const target of targets) {
   const item = playlist.items[target.index];
@@ -123,7 +132,7 @@ for (const [category, target] of replacements) {
   } else {
     live = await request("media", "POST", {
       name: liveName(category),
-      media_origin: { type: "webpage", source: null, format: null },
+      media_origin: webpageOrigin,
       description: "Rechtstreekse uitslagen, elke 3 seconden bijgewerkt; zonder bron of controletijdstip.",
       default_duration: 15,
       arguments: argumentsValue,
