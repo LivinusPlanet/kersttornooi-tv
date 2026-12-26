@@ -132,17 +132,9 @@ for (const [category, target] of replacements) {
   const verified = await request("media/" + liveId);
   assert(verified.name === liveName(category), "LIVE_NAME_MISMATCH");
   assert(verified.media_origin?.type === "webpage", "LIVE_TYPE_MISMATCH");
-  const nativeUrl = "https://livinusplanet.github.io/kersttornooi-tv/tv.html?category=" + encodeURIComponent(category);
-  const oldUrl = "https://kersttornooi.livinus-planet.be/speelschema?tv=" + encodeURIComponent(category);
-  if (verified.arguments?.play_from_url === nativeUrl) {
-    assert([false, "false", 0].includes(verified.arguments?.run_script), "NATIVE_PAGE_USES_EXTRA_SCRIPT");
-  } else {
-    assert(verified.arguments?.play_from_url === oldUrl, "LIVE_URL_MISMATCH");
-    assert([true, "true", 1].includes(verified.arguments?.run_script), "LIVE_SCRIPT_DISABLED");
-    const code = scriptText(verified.arguments?.script_code);
-    assert(code.includes("https://livinusplanet.github.io/kersttornooi-tv/browser-live.js"), "LIVE_LOADER_MISSING");
-    assert(code.includes("window.livinusLiveView(" + JSON.stringify(category) + ","), "LIVE_CATEGORY_MISMATCH");
-  }
+  const nativeUrl = "https://livinusplanet.github.io/kersttornooi-tv/tv.html?category=" + encodeURIComponent(category) + "&v=20261226-native-1";
+  assert(verified.arguments?.play_from_url === nativeUrl, "NATIVE_URL_MISMATCH");
+  assert([false, "false", 0].includes(verified.arguments?.run_script), "NATIVE_PAGE_USES_EXTRA_SCRIPT");
   target.liveId = liveId;
 }
 
@@ -202,7 +194,7 @@ console.log("OK: vier liveweergaven en acht bestaande posities gecontroleerd; ve
 
 main().catch(error => {
   const publicValidationErrors = new Set(["Onvolledige bron", "Onbekende reeks", "Onvolledig schema", "Dubbele wedstrijd", "Onbekende wedstrijd", "Ongeldig uur", "Ongeldig terrein", "Onvolledig duo", "Speler staat aan beide zijden", "Ongeldige score", "Onvolledige voorronde"]);
-  const safeDetail = typeof error?.message === "string" && (error.message.startsWith("Yodeck-verzoek ") || publicValidationErrors.has(error.message)) ? ": " + error.message : "";
+  const safeDetail = typeof error?.message === "string" && (error.message.startsWith("Yodeck-verzoek ") || /^[A-Z_]{4,80}$/.test(error.message) || publicValidationErrors.has(error.message)) ? ": " + error.message : "";
   console.error("Live instellen gestopt bij " + phase + safeDetail + ". Accountgegevens en API-antwoorden worden niet gelogd.");
   process.exitCode = 1;
 });
