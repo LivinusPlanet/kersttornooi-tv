@@ -1,4 +1,4 @@
-name: Toon winnaars drie keer
+name: Toon winnaars en finalisten
 on:
   push:
     paths:
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Controleer publicatiescript
         run: node --check publish-winners.mjs
-      - name: Vervang kersttornooibeelden door drie gespreide winnaarsbeelden
+      - name: Plaats drie blokken met winnaarsnamen en beide fotobeelden
         run: node publish-winners.mjs
         env:
           YODECK_API_TOKEN: ${{ secrets.YODECK_API_TOKEN }}
