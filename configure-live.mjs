@@ -176,7 +176,26 @@ const reasons = [
   ["media", /media|playlist|layout/i], ["download", /download/i]
 ].filter(([, pattern]) => pattern.test(errorText)).map(([name]) => name);
 console.log("Publicatie-diagnose: " + JSON.stringify({ fields: errorFields, codes: errorCodes, reasons }));
-assert.equal(push.status, "successful", "Afspeellijst opgeslagen; publicatie nog niet bevestigd.");
+const nestedStatuses = [];
+const responseKeys = new Set();
+const inspectStatus = value => {
+  if (Array.isArray(value)) { value.forEach(inspectStatus); return; }
+  if (!value || typeof value !== "object") return;
+  for (const [key, val] of Object.entries(value)) {
+    if (/^[a-z_]+$/i.test(key)) responseKeys.add(key);
+    if (key === "status" && typeof val === "string") {
+      const normalized = val.toLowerCase();
+      nestedStatuses.push(["successful", "success", "succeeded", "ok", "done", "failed", "error", "pending", "queued", "in_progress"].includes(normalized) ? normalized : "anders");
+    }
+    inspectStatus(val);
+  }
+};
+inspectStatus(push);
+console.log("Publicatie-antwoord: " + JSON.stringify({ type: Array.isArray(push) ? "array" : typeof push, fields: [...responseKeys].slice(0, 30), statuses: nestedStatuses }));
+assert(nestedStatuses.some(s => ["successful", "success", "succeeded", "ok", "done"].includes(s)) && !nestedStatuses.some(s => ["failed", "error", "pending", "queued", "in_progress", "anders"].includes(s)), "Publicatie nog niet bevestigd.");
+phase = "nieuwe schermopname";
+await request("screens/" + SCREEN + "/refresh-screenshot", "POST");
+
 console.log("OK: vier liveweergaven op acht bestaande posities; verversing elke 3 seconden; volgorde en afspeeltijden behouden; publicatie bevestigd.");
 }
 
