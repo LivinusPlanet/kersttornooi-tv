@@ -1,0 +1,24 @@
+name: Toon Valentijnsbeeld
+on:
+  push:
+    paths:
+      - publish-valentine.mjs
+      - .github/workflows/yodeck-valentine.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: yodeck-live-instellen
+  cancel-in-progress: false
+jobs:
+  valentine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Controleer publicatiescript
+        run: node --check publish-valentine.mjs
+      - name: Toon Valentijnsbeeld drie keer in de bar
+        run: node publish-valentine.mjs
+        env:
+          YODECK_API_TOKEN: ${{ secrets.YODECK_API_TOKEN }}
