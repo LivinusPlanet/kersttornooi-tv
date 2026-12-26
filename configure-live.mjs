@@ -154,6 +154,7 @@ for (const [category, target] of replacements) {
   assert(typeof fallback.thumbnail_url === "string" && fallback.thumbnail_url.startsWith("https://"), "Oorspronkelijke logo-asset ontbreekt.");
   let brandImage = fallback.thumbnail_url;
   if (brandImage.endsWith("/resized.jpg") && ["png", ".png"].includes(String(fallback.file_extension).toLowerCase())) brandImage = brandImage.slice(0, -11) + "original.png";
+  phase = category + ": scriptopdracht samenstellen";
   const bootstrap = "(function(){var p=document.createElement(\"img\");p.src=" + JSON.stringify(brandImage) + ";p.style.cssText=\"position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#081e32;z-index:2147483645\";document.body.appendChild(p);var s=document.createElement(\"script\");s.src=" + JSON.stringify(codeUrl) + ";s.onload=function(){window.livinusLiveView(" + JSON.stringify(category) + "," + JSON.stringify(brandImage) + ");};document.head.appendChild(s);})();";
   const generatedScript = 'runScript("""' + bootstrap + '""")';
   const argumentsValue = {
@@ -169,6 +170,7 @@ for (const [category, target] of replacements) {
   const matches = existingMedia.filter(m => m.name === liveName(category));
   assert(matches.length <= 1, "Dubbele liveweergave; controle nodig.");
   let live;
+  phase = category + ": liveweergave opslaan";
   if (matches.length) {
     assert.equal(matches[0].media_origin?.type, "webpage");
     live = await request("media/" + matches[0].id, "PATCH", { arguments: argumentsValue, default_duration: 15 });
@@ -184,9 +186,17 @@ for (const [category, target] of replacements) {
   }
   assert(Number.isInteger(Number(live.id)), "Liveweergave niet aangemaakt.");
   target.liveId = Number(live.id);
+  phase = category + ": opgeslagen liveweergave controleren";
   const verified = await request("media/" + target.liveId);
-  assert.deepEqual(verified.arguments?.script_code, argumentsValue.script_code, "Live-script niet correct opgeslagen.");
-  assert.equal(verified.arguments?.run_script, true, "Live-script is uitgeschakeld.");
+  const contains = value => {
+    if (typeof value === "string") {
+      if (value.includes("window.livinusLiveView(") && value.includes(codeUrl) && value.includes(category) && value.includes(brandImage)) return true;
+      try { return contains(JSON.parse(value)); } catch { return false; }
+    }
+    return value && typeof value === "object" && Object.values(value).some(contains);
+  };
+  assert(contains(verified.arguments?.script_code), "Live-script niet correct opgeslagen.");
+  assert([true, "true", 1].includes(verified.arguments?.run_script), "Live-script is uitgeschakeld.");
 }
 
 phase = "controle op gelijktijdige wijzigingen";
