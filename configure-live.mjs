@@ -119,8 +119,10 @@ function nativeEncoding(generated) {
   const inner = generated.slice(13, -4);
   let substitutions = 0;
   const replace = value => {
+    if (typeof value === "string" && value.trimStart().startsWith("runScript(")) { substitutions++; return generated; }
     if (typeof value === "string" && value.includes(sampleInner)) { substitutions++; return value.replace(sampleInner, inner); }
     if (typeof value === "string" && (value.includes("function liveView(") || value.includes("window.livinusLiveView("))) { substitutions++; return value.trimStart().startsWith("runScript(") ? generated : inner; }
+    if (typeof value === "string" && value.includes("eval(atob(")) { substitutions++; return inner; }
     if (Array.isArray(value)) return value.map(replace);
     if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, val]) => [key, replace(val)]));
     return value;
